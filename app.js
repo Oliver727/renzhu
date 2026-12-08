@@ -189,7 +189,7 @@ function sqOne(el) {
   const raw = [cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius, cs.borderTopLeftRadius];
   if (raw.some(v => v.includes('%'))) return;              // 正圆：本来就是圆，不处理
   const rs = raw.map(v => parseFloat(v) || 0), mx = Math.max(...rs);
-  if (mx < 6) return;
+  if (mx < 6 || mx >= 99) return;                          // 太小不需要；999px 这类是有意做成胶囊
   const w = el.offsetWidth, h = el.offsetHeight;
   if (w && h && mx >= Math.min(w, h) / 2 - 0.5) return;   // 胶囊：两头本来就是半圆
   const bw = cs.borderTopStyle === 'solid' ? parseFloat(cs.borderTopWidth) : 0;
@@ -210,6 +210,31 @@ function applySq(root) {
   root.querySelectorAll('*').forEach(sqOne);
 }
 if ('MutationObserver' in window) new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => applySq(n)))).observe(document.documentElement, { childList: true, subtree: true });
+/* 分段控件：重新渲染后，滑块从上次的位置滑到新位置，文字颜色同步渐变 */
+const segMem = {};
+function segSync() {
+  document.querySelectorAll('.seg').forEach((s, i) => {
+    let ind = s.querySelector('.seg-ind');
+    if (!ind) { ind = document.createElement('span'); ind.className = 'seg-ind'; s.prepend(ind); }
+    const btns = [...s.querySelectorAll('button')], on = s.querySelector('button.on');
+    if (!on) { ind.style.opacity = 0; return; }
+    const key = route() + ':' + i, x = on.offsetLeft, w = on.offsetWidth, idx = btns.indexOf(on);
+    const prev = segMem[key];
+    if (prev && prev.w && prev.idx !== idx && btns[prev.idx]) {
+      ind.style.transition = 'none';
+      ind.style.transform = `translateX(${prev.x}px)`; ind.style.width = prev.w + 'px';
+      btns[prev.idx].classList.add('was'); on.classList.add('pending');
+      ind.offsetWidth;
+      ind.style.transition = '';
+      requestAnimationFrame(() => { btns[prev.idx].classList.remove('was'); on.classList.remove('pending'); });
+    }
+    ind.style.transform = `translateX(${x}px)`; ind.style.width = w + 'px';
+    segMem[key] = { x, w, idx };
+  });
+}
+window.addEventListener('load', () => segSync());
+window.addEventListener('resize', () => segSync());
+document.fonts && document.fonts.ready.then(() => segSync());
 function render(keepScroll) {
   const r = route();
   const v = VIEWS[r] || VIEWS.home;
@@ -217,6 +242,7 @@ function render(keepScroll) {
   app.innerHTML = v();
   if (r !== lastRoute) { const p = app.querySelector('.page'); if (p) p.classList.add('enter'); lastRoute = r; }
   window.scrollTo(0, keepScroll ? y : 0);
+  segSync();
   if (AFTER[r]) AFTER[r]();
 }
 window.addEventListener('hashchange', () => render());
