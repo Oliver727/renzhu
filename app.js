@@ -312,7 +312,6 @@ function render(keepScroll) {
     lastRoute = r;
   }
   window.scrollTo(0, keepScroll ? y : 0);
-  swOpen = null;
   segSync();
   navSync();
   if (AFTER[r]) AFTER[r]();
@@ -364,8 +363,8 @@ function vHome() {
       <div class="hero-h"><span class="hero-l">${ms('savings', '', 'font-size:18px')}累计节省</span><span class="chip-w">${st ? ms('local_fire_department', '', 'font-size:14px') + '连续 ' + st + ' 天' : '今天还没记'}</span></div>
       <div class="big"><span style="font-size:26px;opacity:.85;margin-right:2px">¥</span><span id="hero-int" data-to="${tot}" style="font-size:${bigSize}px">${money(ui.homeShown == null ? tot : ui.homeShown, true)}</span><span style="font-size:26px;opacity:.85">${totDec}</span></div>
       <div class="hero-b">
-        <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;color:rgba(255,255,255,.75)">本周</span><span class="num" style="font-weight:700;font-size:20px">+¥${moneyS(thisW)}</span><span style="font-size:12px;color:rgba(255,255,255,.8);display:inline-flex;align-items:center;gap:2px">${cmp}</span></div>
-        <div class="spark${ui.homeShown == null ? ' grow' : ''}" aria-label="近 7 天">${days.map((v, i) => `<div class="sp${i === 6 ? ' on' : ''}"><b>${v ? `<i style="height:${Math.max(8, Math.round(Math.sqrt(v / max) * 56))}px;--i:${i}"></i>` : '<i class="z"></i>'}</b><span>${dl[i]}</span></div>`).join('')}</div>
+        <div class="wk-h"><span>本周 <b class="num">+¥${moneyS(thisW)}</b></span><span class="wk-c">${cmp}</span></div>
+        <div class="spark${ui.homeShown == null ? ' grow' : ''}" aria-label="近 7 天">${days.map((v, i) => `<div class="sp${i === 6 ? ' on' : ''}${v ? '' : ' z'}"><b><i style="height:${v ? Math.max(10, Math.round(Math.sqrt(v / max) * 60)) : 6}px;--i:${i}"></i></b><span>${i === 6 ? '今天' : dl[i]}</span></div>`).join('')}</div>
       </div>
     </div></a>
     ${goalCard}
@@ -382,7 +381,7 @@ function vHome() {
 }
 function rowEntry(e) {
   const c = catOf(e.cat);
-  return `<div class="swp"><button class="swd" data-a="swdel" data-id="${e.id}" tabindex="-1">删除</button><div class="swp-in"><button class="row" data-a="entry" data-id="${e.id}">
+  return `<div class="swp"><div class="swp-in"><button class="row" data-a="entry" data-id="${e.id}">
     <span class="ico" style="background:${c.bg};color:${c.c}">${ms(c.icon, '', 'font-size:22px')}</span>
     <div class="row-m"><span class="row-t">${esc(e.note || c.name)}</span><span class="row-s">${e.note ? c.name + ' · ' : ''}${relTime(e.ts)}</span></div>
     <span class="amt-g">+¥${money(e.cents)}</span></button></div></div>`;
@@ -568,7 +567,7 @@ function entrySheet(e) {
   bg.innerHTML = `<div class="qsheet" style="gap:18px">
     <span class="grab"></span>
     <div style="display:flex;align-items:center;gap:12px">
-      <span class="ico" style="width:46px;height:46px;border-radius:15px;background:${c.bg};color:${c.c}">${ms(c.icon, '', 'font-size:26px')}</span>
+      <span class="ico" style="width:46px;height:46px;border-radius:13px;background:${c.bg};color:${c.c}">${ms(c.icon, '', 'font-size:26px')}</span>
       <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="row-t" style="font-size:17px;font-weight:700">${esc(e.note || '没花在' + c.name + '上')}</span><span class="row-s">${c.name} · ${when}</span></div>
       <button class="es-x" data-q="close" aria-label="关闭">${ms('close', 'o')}</button>
     </div>
@@ -602,7 +601,7 @@ function quickSheet(id) {
   bg.innerHTML = `<div class="qsheet">
     <span class="grab"></span>
     <div style="display:flex;align-items:center;gap:12px">
-      <span class="ico" style="width:46px;height:46px;border-radius:15px;background:${c.bg};color:${c.c}">${ms(c.icon, '', 'font-size:26px')}</span>
+      <span class="ico" style="width:46px;height:46px;border-radius:13px;background:${c.bg};color:${c.c}">${ms(c.icon, '', 'font-size:26px')}</span>
       <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:17px;font-weight:700">忍住了${c.name}</span><span class="row-s">这次省下多少？</span></div>
       <button class="es-x" data-q="cancel" aria-label="关闭">${ms('close', 'o')}</button>
     </div>
@@ -822,7 +821,7 @@ function vGoals() {
     const nextIdx = [0.25, 0.5, 0.75, 1].findIndex(p => pct < p);
     main = `<div class="card" style="padding:20px;display:flex;flex-direction:column;gap:20px">
       <div style="display:flex;align-items:center;gap:12px">
-        <span class="ico" style="width:46px;height:46px;border-radius:15px;background:${col[2]};color:${col[1]}">${ms(GICONS[g.icon][1], '', 'font-size:26px')}</span>
+        <span class="ico" style="width:46px;height:46px;border-radius:13px;background:${col[2]};color:${col[1]}">${ms(GICONS[g.icon][1], '', 'font-size:26px')}</span>
         <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="row-t" style="font-size:17px;font-weight:700">${esc(g.name)}</span>
           <span style="display:flex;align-items:center;gap:4px;font-size:12px;color:#9CA3AF">${ms('event', 'o', 'font-size:15px')}${md(parseDay(g.deadline))} · ${left > 0 ? '还有 ' + left + ' 天' : left === 0 ? '就是今天' : '已过 ' + (-left) + ' 天'}</span></div>
         <button class="icon-btn" style="width:36px;height:36px;border:0;background:#F1F2F4;color:#6B7280" data-a="gmenu" data-id="${g.id}" aria-label="更多">${ms('more_horiz')}</button>
@@ -1005,7 +1004,7 @@ function vHistory() {
     <div class="top"><button class="icon-btn" data-a="back" aria-label="返回">${ms('arrow_back', 'o')}</button><span class="bar-title">全部记录</span><span class="spacer"></span></div>
     ${groups.length ? groups.map(g => `<div class="sec" style="gap:6px"><div class="day-h"><span>${g.k === today ? '今天' : g.k === yest ? '昨天' : md(g.d) + ' 周' + WD[g.d.getDay()]}</span><span class="num" style="font-weight:700">+¥${moneyS(g.sum)}</span></div>
       <div class="card list grp">${g.items.map(rowEntry).join('')}</div></div>`).join('') : '<div class="card empty">还没有记录</div>'}
-    <div style="text-align:center;font-size:12px;color:#9CA3AF">向左滑可以删除，点一下可以修改</div>
+    <div style="text-align:center;font-size:12px;color:#9CA3AF">点一条记录可以修改或删除</div>
   </div>${tabbar('')}`;
 }
 
@@ -1195,12 +1194,7 @@ const ACT = {
     const e = ls && db.entries.find(x => x.id === ls.id); if (!e) return;
     editEntry(e, route() === 'add' ? 'home' : route());
   },
-  swdel(d, el) {
-    const sw = el.closest('.swp'), e = db.entries.find(x => x.id === d.id); if (!e) return;
-    swDelete(sw, e);
-  },
   entry(d) {
-    if (swOpen || swSuppress) { swClose(); return; }
     const e = db.entries.find(x => x.id === d.id); if (!e) return;
     const c = catOf(e.cat);
     entrySheet(e);
@@ -1237,64 +1231,6 @@ const ACT = {
     db = { v: 1, entries: [], goals: [] }; persist(); render();
   }
 };
-/* 列表左滑：露出红色「删除」；一口气滑到底直接删除（苹果列表的交互） */
-let swOpen = null, swSuppress = false;
-const SW_W = 84;
-function swSet(inn, x, anim) {
-  const sw = inn.parentElement;
-  const del = sw.querySelector('.swd');
-  inn.style.transition = del.style.transition = anim ? '' : 'none';
-  inn.style.transform = x ? `translateX(${x}px)` : '';
-  del.style.width = Math.max(0, -x) + 'px';                          // 红色只占露出来的那一截
-  clearTimeout(sw._t);
-  if (x) sw.classList.add('act');                                   // 滑动时才露出红色底
-  else if (anim) sw._t = setTimeout(() => sw.classList.remove('act'), 340);
-  else sw.classList.remove('act');
-}
-function swClose() { if (swOpen) { swSet(swOpen, 0, true); swOpen = null; } }
-function swDelete(sw, e) {
-  swOpen = null;
-  const inn = sw.querySelector('.swp-in');
-  swSet(inn, -sw.offsetWidth, true);
-  sw.style.height = sw.offsetHeight + 'px'; sw.offsetHeight;
-  sw.classList.add('gone');
-  setTimeout(() => {
-    db.entries = db.entries.filter(x => x.id !== e.id); persist(); render(true);
-  }, 280);
-}
-document.addEventListener('pointerdown', ev => {
-  const inn = ev.target.closest('.swp-in');
-  if (swOpen && swOpen !== inn && !ev.target.closest('.swd')) { swClose(); swSuppress = true; setTimeout(() => swSuppress = false, 400); }
-  if (!inn) return;
-  const sw = inn.parentElement, base = swOpen === inn ? -SW_W : 0;
-  const st = { x: ev.clientX, y: ev.clientY, id: ev.pointerId, mode: null, dx: 0 };
-  const move = e => {
-    if (e.pointerId !== st.id) return;
-    const dx = e.clientX - st.x, dy = e.clientY - st.y;
-    if (!st.mode) {
-      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-      st.mode = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
-      if (st.mode === 'v') return up();
-      try { inn.setPointerCapture(st.id); } catch (_) {}
-    }
-    st.dx = dx;
-    let x = base + dx;
-    if (x > 0) x = x / 4;                                   // 往右拉有阻力
-    const full = sw.offsetWidth * 0.6;
-    sw.classList.toggle('full', -x > full);
-    swSet(inn, x, false);
-  };
-  const up = () => {
-    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
-    if (st.mode !== 'h') return;
-    swSuppress = true; setTimeout(() => swSuppress = false, 50);
-    const x = base + st.dx;
-    if (sw.classList.contains('full')) { const e = db.entries.find(o => o.id === inn.querySelector('.row').dataset.id); if (e) return swDelete(sw, e); }
-    if (x < -SW_W / 2) { swSet(inn, -SW_W, true); swOpen = inn; } else { swSet(inn, 0, true); if (swOpen === inn) swOpen = null; }
-  };
-  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
-});
-window.addEventListener('scroll', () => swClose(), { passive: true });
 /* iOS Safari 默认不触发 :active 按下样式，注册一个空的 touchstart 才会生效 */
 document.addEventListener('touchstart', () => {}, { passive: true });
 document.addEventListener('click', ev => {
