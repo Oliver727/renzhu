@@ -137,6 +137,72 @@ const ui = {
 function route() { return (location.hash.replace(/^#\/?/, '') || 'home').split('?')[0]; }
 function go(r) { if (route() === r) render(); else location.hash = '#/' + r; }
 let lastRoute = null;
+/* 苹果连续圆角（iOS squircle）：与 UIKit cornerCurve = .continuous 相同的曲线几何
+   每个角：直边 → 贝塞尔缓入 → 中段近似圆弧 → 贝塞尔缓出，影响范围约 1.528 × 半径。
+   全局自动处理：凡是 CSS 里写了圆角、又不是胶囊/正圆的元素，都换成这条曲线；带描边的用同一条曲线画描边。 */
+const SQ_C = [
+  ['L', 1.52866471, 0],
+  ['C', 1.08849323, 0, 0.86840689, 0.02065429, 0.66993427, 0.06549600],
+  ['L', 0.63149399, 0.07491100],
+  ['C', 0.37282392, 0.16905899, 0.16906013, 0.37282401, 0.07491100, 0.63149399],
+  ['L', 0.06549600, 0.66993427],
+  ['C', 0.02065429, 0.86840689, 0, 1.08849323, 0, 1.52866471]
+];
+function sqD(w, h, rs) {
+  const lim = Math.min(w, h) / 2 / 1.52866483;
+  const [tr, br, bl, tl] = rs.map(r => Math.min(r, lim));
+  const f = n => +n.toFixed(2);
+  const maps = [
+    [tr, (x, y, r) => [w - x * r, y * r]],
+    [br, (x, y, r) => [w - y * r, h - x * r]],
+    [bl, (x, y, r) => [x * r, h - y * r]],
+    [tl, (x, y, r) => [y * r, x * r]]
+  ];
+  let d = `M${f(1.52866483 * tl)} 0`;
+  for (const [r, m] of maps) for (const s of SQ_C) {
+    const pts = [];
+    for (let i = 1; i < s.length; i += 2) pts.push(m(s[i], s[i + 1], r).map(f).join(' '));
+    d += ` ${s[0]}${pts.join(' ')}`;
+  }
+  return d + ' Z';
+}
+function sqPaint(el) {
+  const o = el._sq, w = el.offsetWidth, h = el.offsetHeight;
+  if (!w || !h) return;
+  const d = sqD(w, h, o.rs);
+  el.style.clipPath = `path('${d}')`;
+  if (o.bw) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${d}" fill="none" stroke="${o.bc}" stroke-width="${o.bw * 2}"/></svg>`;
+    el.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")` + (o.bi && o.bi !== 'none' ? ', ' + o.bi : '');
+    el.style.backgroundSize = '100% 100%' + (o.bi && o.bi !== 'none' ? ', ' + o.bs : '');
+    el.style.backgroundRepeat = 'no-repeat';
+    el.style.backgroundOrigin = 'border-box';
+  }
+}
+const sqRO = 'ResizeObserver' in window ? new ResizeObserver(es => es.forEach(e => sqPaint(e.target))) : null;
+function sqOne(el) {
+  if (el._sq || el.closest('svg')) return;
+  const cs = getComputedStyle(el);
+  const raw = [cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius, cs.borderTopLeftRadius];
+  if (raw.some(v => v.includes('%'))) return;              // 正圆：本来就是圆，不处理
+  const rs = raw.map(v => parseFloat(v) || 0), mx = Math.max(...rs);
+  if (mx < 6) return;
+  const w = el.offsetWidth, h = el.offsetHeight;
+  if (w && h && mx >= Math.min(w, h) / 2 - 0.5) return;   // 胶囊：两头本来就是半圆
+  const bw = cs.borderTopStyle === 'solid' ? parseFloat(cs.borderTopWidth) : 0;
+  el._sq = { rs, bw, bc: cs.borderTopColor, bi: cs.backgroundImage, bs: cs.backgroundSize };
+  el.style.borderRadius = '0';
+  if (bw) el.style.borderColor = 'transparent';
+  sqPaint(el);
+  sqRO.observe(el);
+}
+function applySq(root) {
+  if (!sqRO || !window.CSS || !CSS.supports('clip-path', "path('M0 0')")) return;
+  if (root.nodeType !== 1) return;
+  sqOne(root);
+  root.querySelectorAll('*').forEach(sqOne);
+}
+if ('MutationObserver' in window) new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => applySq(n)))).observe(document.documentElement, { childList: true, subtree: true });
 function render(keepScroll) {
   const r = route();
   const v = VIEWS[r] || VIEWS.home;
@@ -187,21 +253,19 @@ function vHome() {
   return `<div class="page">
     <div class="top"><div style="display:flex;flex-direction:column;gap:2px"><span class="h-sub">${now.getMonth() + 1}月${now.getDate()}日 周${WD[now.getDay()]}</span><span class="h-title">${greet}</span></div>
       <a href="#/me" class="icon-btn" aria-label="我的" style="background:#111827;color:#fff;border:0;font-weight:700;font-size:15px">我</a></div>
-    <div class="hero">
+    <div class="hero-wrap"><div class="hero">
       <div class="hero-h"><span class="hero-l">${ms('savings', '', 'font-size:18px')}累计守住</span><span class="chip-w">${st ? '连续 ' + st + ' 天' : '今天还没记'}</span></div>
       <div class="big"><span style="font-size:24px;opacity:.85">¥</span><span style="font-size:${bigSize}px">${totInt}</span><span style="font-size:24px;opacity:.6">${totDec}</span></div>
       <div class="hero-b">
         <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;color:rgba(255,255,255,.75)">本周</span><span class="num" style="font-weight:700;font-size:20px">+¥${moneyS(thisW)}</span><span style="font-size:12px;color:rgba(255,255,255,.75)">${cmp}</span></div>
         <div class="spark" aria-label="近 7 天">${days.map((v, i) => `<div class="${i === 6 ? 'on' : ''}" style="height:${Math.max(6, v / max * 100)}%"></div>`).join('')}</div>
       </div>
-    </div>
+    </div></div>
     ${goalCard}
     <div class="sec">
-      <div class="sec-h"><span class="sec-t">刚刚忍住了？</span><span class="mut2" style="font-size:12px">点一下就存 · 长按改金额</span></div>
-      <div class="quick">${quickCats().map(id => { const c = catOf(id); return `<button class="tile" data-a="quick" data-cat="${id}">
-        <span class="ico" style="background:${c.bg};color:${c.c}">${ms(c.icon, '', 'font-size:22px')}</span>
-        <span style="font-size:12px;color:#6B7280">${c.name}</span>
-        <span class="num" style="font-size:16px;font-weight:800;letter-spacing:-.3px;line-height:1">¥${moneyS(quickAmt(id))}</span></button>`; }).join('')}</div>
+      <div class="sec-h"><span class="sec-t">刚刚忍住了？</span></div>
+      <div class="quick">${quickCats().map(id => { const c = catOf(id); return `<button class="tile" data-a="quick" data-cat="${id}" aria-label="忍住了${c.name}" style="background:${c.bg};--c:${c.c}">
+        ${ms(c.icon, '', 'font-size:26px')}<span class="tile-n">${c.name}</span></button>`; }).join('')}</div>
     </div>
     <div class="sec" style="gap:4px">
       <div class="sec-h" style="margin-bottom:6px"><span class="sec-t">最近</span>${db.entries.length ? '<a href="#/history" class="link">全部</a>' : ''}</div>
@@ -326,60 +390,82 @@ function showSaved(e, doneGoal, cur) {
   if (navigator.vibrate) setTimeout(() => navigator.vibrate(18), 1500);
 }
 
-/* ---------- 长按改快捷金额 ---------- */
-function quickSheet(id) {
-  const c = catOf(id);
-  let cur = quickAmt(id);
-  const presets = [...new Set([10, 15, 20, 25, 35, 50, c.amt])].sort((a, b) => a - b).slice(0, 6).map(x => x * 100);
+/* ---------- 点一条记录：详情 + 修改 / 删除 ---------- */
+function entrySheet(e) {
+  const c = catOf(e.cat), d = new Date(e.ts);
+  const when = `${d.getMonth() + 1} 月 ${d.getDate()} 日 周${WD[d.getDay()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const bg = document.createElement('div');
   bg.className = 'sheet-bg';
-  const chips = () => presets.map(v => `<button class="qchip${v === cur ? ' on' : ''}" data-q="pick" data-v="${v}">¥${moneyS(v)}</button>`).join('');
+  bg.innerHTML = `<div class="qsheet" style="gap:18px">
+    <span class="grab"></span>
+    <div style="display:flex;align-items:center;gap:12px">
+      <span class="ico" style="width:46px;height:46px;border-radius:15px;background:${c.bg};color:${c.c}">${ms(c.icon, '', 'font-size:26px')}</span>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="row-t" style="font-size:17px;font-weight:700">${esc(e.note || '没花在' + c.name + '上')}</span><span class="row-s">${c.name} · ${when}</span></div>
+      <button class="es-x" data-q="close" aria-label="关闭">${ms('close', 'o')}</button>
+    </div>
+    <div class="es-amt"><span class="h-sub">这次守住</span><span class="amt-big" style="color:var(--green-d)"><span style="font-size:24px">+¥</span><span style="font-size:48px">${money(e.cents)}</span></span></div>
+    <div style="display:flex;gap:10px">
+      <button class="es-btn" data-q="edit">${ms('edit', 'o')}修改</button>
+      <button class="es-btn danger" data-q="del">${ms('delete', 'o')}<span>删除</span></button>
+    </div>
+  </div>`;
+  const close = () => bg.remove();
+  bg.addEventListener('click', ev => {
+    if (ev.target === bg) return close();
+    const b = ev.target.closest('[data-q]'); if (!b) return;
+    const q = b.dataset.q;
+    if (q === 'close') return close();
+    if (q === 'edit') { close(); editEntry(e, route()); return; }
+    if (q === 'del') {
+      if (!b.classList.contains('arm')) { b.classList.add('arm'); b.querySelector('span:last-child').textContent = '再点一次删除'; return; }
+      db.entries = db.entries.filter(x => x.id !== e.id); persist(); close(); render(true); toast('已删除');
+    }
+  });
+  document.body.appendChild(bg);
+}
+
+/* ---------- 点快捷卡片：选金额并存入 ---------- */
+function quickSheet(id) {
+  const c = catOf(id);
+  let a = '0';
+  const bg = document.createElement('div');
+  bg.className = 'sheet-bg';
   bg.innerHTML = `<div class="qsheet">
     <span class="grab"></span>
     <div style="display:flex;align-items:center;gap:12px">
       <span class="ico" style="width:46px;height:46px;border-radius:15px;background:${c.bg};color:${c.c}">${ms(c.icon, '', 'font-size:26px')}</span>
-      <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:17px;font-weight:700">${c.name} · 快捷金额</span><span class="row-s">首页点一下「${c.name}」就存这么多</span></div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:17px;font-weight:700">忍住了${c.name}</span><span class="row-s">这次省下多少？</span></div>
+      <button class="es-x" data-q="cancel" aria-label="关闭">${ms('close', 'o')}</button>
     </div>
-    <div class="amt-big" style="justify-content:center;padding:4px 0"><span style="font-size:26px;color:#6B7280">¥</span><span id="qs-v" style="font-size:56px">${moneyS(cur)}</span></div>
-    <div class="qgrid" id="qs-chips">${chips()}</div>
-    <label class="field" style="background:#F6F7F9;border:0">${ms('edit', 'o', 'font-size:20px;color:#9CA3AF')}<input id="qs-in" inputmode="decimal" placeholder="其他金额" enterkeyhint="done"></label>
-    <div style="display:flex;gap:10px">
-      <button class="btn-line" data-q="cancel" style="height:54px">取消</button>
-      <button class="btn" data-q="save" style="flex:2;height:54px">保存</button>
-    </div>
-    ${db.quick && db.quick[id] ? `<button class="qs-reset" data-q="reset">恢复默认 ¥${c.amt}</button>` : ''}
+    <div class="amt-big" style="justify-content:center;padding:6px 0 2px"><span style="font-size:26px;color:#6B7280">¥</span><span id="qs-v" style="font-size:56px">0</span><span class="caret"></span></div>
+    <div class="keys">${['1','2','3','4','5','6','7','8','9','.','0','del'].map(k => `<button class="key${k === '.' || k === 'del' ? ' plain' : ''}" data-q="key" data-k="${k}" aria-label="${k === 'del' ? '删除' : k}">${k === 'del' ? ms('backspace', 'o') : k}</button>`).join('')}</div>
+    <button class="btn" data-q="save" id="qs-save" disabled>${ms('savings')}存进存钱罐</button>
   </div>`;
   const close = () => bg.remove();
-  const inp = bg.querySelector('#qs-in');
-  inp.addEventListener('input', () => {
-    const v = parseAmt(inp.value);
-    if (v) { cur = v; bg.querySelector('#qs-v').textContent = moneyS(v); bg.querySelector('#qs-chips').innerHTML = chips(); }
-  });
+  const v = bg.querySelector('#qs-v'), sv = bg.querySelector('#qs-save');
   bg.addEventListener('click', ev => {
     if (ev.target === bg) return close();
     const b = ev.target.closest('[data-q]'); if (!b) return;
     const q = b.dataset.q;
     if (q === 'cancel') return close();
-    if (q === 'pick') { cur = +b.dataset.v; inp.value = ''; bg.querySelector('#qs-v').textContent = moneyS(cur); bg.querySelector('#qs-chips').innerHTML = chips(); return; }
-    if (q === 'reset') { if (db.quick) delete db.quick[id]; persist(); close(); render(true); toast(`${c.name}恢复为 ¥${c.amt}`); return; }
+    if (q === 'key') {
+      const k = b.dataset.k;
+      if (k === 'del') a = a.length > 1 ? a.slice(0, -1) : '0';
+      else if (k === '.') { if (!a.includes('.')) a += '.'; }
+      else if (a === '0') a = k;
+      else if (a.includes('.')) { if (a.split('.')[1].length < 2) a += k; }
+      else if (a.length < 6) a += k;
+      v.textContent = a; sv.disabled = !parseAmt(a);
+      return;
+    }
     if (q === 'save') {
-      if (!cur) { toast('填一个金额'); return; }
-      db.quick = db.quick || {}; db.quick[id] = cur; persist(); close(); render(true); toast(`点「${c.name}」会存 ¥${moneyS(cur)}`);
+      const cents = parseAmt(a);
+      if (!cents) return;
+      close(); addEntry(cents, id, '');
     }
   });
   document.body.appendChild(bg);
 }
-let lpTimer = null, lpFired = false, lpStart = null;
-document.addEventListener('pointerdown', ev => {
-  const t = ev.target.closest('.tile[data-a="quick"]'); if (!t) return;
-  lpFired = false; lpStart = [ev.clientX, ev.clientY];
-  lpTimer = setTimeout(() => { lpFired = true; if (navigator.vibrate) navigator.vibrate(10); quickSheet(t.dataset.cat); }, 450);
-});
-const lpCancel = () => { clearTimeout(lpTimer); lpTimer = null; };
-document.addEventListener('pointerup', lpCancel);
-document.addEventListener('pointercancel', lpCancel);
-document.addEventListener('pointermove', ev => { if (lpTimer && lpStart && Math.hypot(ev.clientX - lpStart[0], ev.clientY - lpStart[1]) > 10) lpCancel(); });
-document.addEventListener('contextmenu', ev => { if (ev.target.closest('.tile')) ev.preventDefault(); });
 
 /* ---------- 统计 ---------- */
 function periodInfo(p) {
@@ -708,7 +794,7 @@ function back(fallback) { if (history.length > 1) history.back(); else go(fallba
 
 const ACT = {
   back() { back(); },
-  quick(d) { if (lpFired) { lpFired = false; return; } addEntry(quickAmt(d.cat), d.cat, ''); },
+  quick(d) { quickSheet(d.cat); },
   cat(d) { ui.add.cat = +d.i; document.getElementById('cats').innerHTML = catsHtml(); },
   chip(d) { ui.add.note = ui.add.note === d.t ? '' : d.t; document.getElementById('note').value = ui.add.note; document.getElementById('chips').innerHTML = chipsHtml(); },
   key(d) { pressKey(d.k); },
@@ -755,9 +841,7 @@ const ACT = {
   entry(d) {
     const e = db.entries.find(x => x.id === d.id); if (!e) return;
     const c = catOf(e.cat);
-    sheet(`${c.name} · ¥${money(e.cents)} · ${relTime(e.ts)}`, [['修改这条记录', () => editEntry(e, route())], ['删除这条记录', () => {
-      db.entries = db.entries.filter(x => x.id !== d.id); persist(); render(true); toast('已删除');
-    }, 'danger']]);
+    entrySheet(e);
   },
   period(d) { ui.stats.p = d.p; render(true); },
   gmenu(d) { goalMenu(d.id); },
