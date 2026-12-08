@@ -17,7 +17,7 @@ a{color:inherit;text-decoration:none}
 .mut{color:var(--mut)}.mut2{color:var(--mut2)}
 
 #app{max-width:480px;margin:0 auto;min-height:100dvh;position:relative}
-.page{padding:calc(var(--st) + 14px) 20px calc(var(--sb) + 96px);display:flex;flex-direction:column;gap:20px}
+.page{padding:calc(var(--st) + 30px) 20px calc(var(--sb) + 96px);display:flex;flex-direction:column;gap:20px}
 .page.enter{animation:pg .22s ease-out}
 .page.full{padding-bottom:calc(var(--sb) + 16px);min-height:100dvh}
 @keyframes pg{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
