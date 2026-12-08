@@ -439,8 +439,6 @@ function addEntry(cents, cat, note) {
    卡片弹起 → 绿色圆圈弹出、白色对勾画出来 → 金额从 0 滚到本次金额 → 目标圆环从旧进度走到新进度（约 0.9 秒，只播一次） */
 /* 新记一笔：全屏庆祝动画，和 App 图标呼应（绿色渐变 + 白色存钱罐）
    绿色从按钮处铺满 → 存钱罐弹出 → 金币翻转落进投币口 → 存钱罐弹一下 → 金额滚出来（约 1.5 秒，只播一次） */
-// 存钱罐里的"空气"：波浪线以上的部分，从下往上退出去，露出装满的小猪
-const AIR = (() => { let d = 'M-240 0 Q-220 -9 -200 0'; for (let x = -200; x < 560; x += 40) d += ` T${x + 40} 0`; return d + ' V-400 H-240 Z'; })();
 // 关掉存入结果：底下页面先换好，再淡出 / 滑走
 function svClose(x) {
   const o = x.closest('.saved'); if (!o || o.classList.contains('out')) return;
@@ -497,25 +495,12 @@ function bitsHtml() {
 // 第一次存入：原版小猪被装满（只播一次）
 function showSavedPig(e, doneGoal, cur) {
   const c = catOf(e.cat);
-  const T = `<text x="120" y="238" text-anchor="middle" font-family="Material Symbols Rounded" font-size="240" style="font-variation-settings:'FILL' 1,'wght' 500,'opsz' 48;font-feature-settings:'liga'">savings</text>`;
   const el = document.createElement('div');
   el.className = 'saved pig';
   el.innerHTML = `<div class="pg-in" role="dialog" aria-label="已存进存钱罐 ¥${moneyS(e.cents)}">
     <div class="pg-stage" aria-hidden="true">${bitsHtml()}
-    <div class="pg-pig">
-      <svg width="200" height="200" viewBox="0 0 240 240">
-        <defs><clipPath id="pigClip">${T}</clipPath>
-          <linearGradient id="pigG" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#22B47D"/><stop offset="1" stop-color="#0E9163"/></linearGradient>
-          <linearGradient id="shineG" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-        <circle cx="159.5" cy="98" r="12" fill="#fff"/>
-        ${T.replace('<text ', '<text fill="#14A270" ')}
-        <g clip-path="url(#pigClip)">
-          <rect x="0" y="0" width="240" height="240" fill="url(#pigG)"/>
-          <g class="pg-rise"><g class="pg-wave"><path d="${AIR}" fill="#DDF1E7"/></g></g>
-          <rect class="pg-shine" x="0" y="-20" width="70" height="280" fill="url(#shineG)"/>
-        </g>
-      </svg>
-    </div></div>
+    <div class="pg-pig"><span class="pg-glyph ms">savings</span><span class="pg-glyph pg-shine ms">savings</span></div>
+</div>
     <div class="pg-amt num">+¥<span id="sv-n">0</span></div>
     <div class="pg-txt"><b>存进存钱罐了</b><span>没花在${c.name}上${e.note ? ' · ' + esc(e.note) : ''}</span></div>
     ${svGoalHtml(e, doneGoal, cur)}

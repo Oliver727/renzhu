@@ -197,10 +197,11 @@ a{color:inherit;text-decoration:none}
 .pg-bit>*{position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:block}
 @keyframes pgBurst{0%{transform:rotate(var(--a)) translateX(34px) rotate(calc(-1 * var(--a))) scale(0);opacity:0}15%{opacity:1}55%{transform:rotate(var(--a)) translateX(calc(var(--r) + 14px)) rotate(calc(-1 * var(--a))) rotate(var(--rot)) scale(1.15);opacity:1}100%{transform:rotate(var(--a)) translateX(var(--r)) rotate(calc(-1 * var(--a))) rotate(var(--rot)) scale(1);opacity:1}}
 .pg-pig{position:relative;z-index:1;width:200px;height:200px;flex:none;transform-origin:50% 92%;animation:pgPop .5s cubic-bezier(.3,1.4,.5,1) both,pgSquash .45s cubic-bezier(.3,1.6,.5,1) 1.15s}
-.pg-pig svg{display:block;overflow:visible}
-.pg-rise{animation:pgRise .95s cubic-bezier(.45,0,.25,1) .2s both}
-.pg-wave{animation:pgWave 1.15s linear .2s both}
-.pg-shine{animation:pgShine .6s ease-in-out 1.15s both}
+/* 小猪用普通图标（iPhone 的 SVG 文字不认连字），装满效果是裁成文字形状的背景：上层浅绿"空气"带波浪，往上退出 */
+.pg-glyph{display:block;width:200px;height:200px;font-size:200px;line-height:200px;font-variation-settings:'FILL' 1,'wght' 500,'opsz' 48;color:transparent;-webkit-text-fill-color:transparent;-webkit-background-clip:text;background-clip:text;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='260'%3E%3Cpath d='M0 0H200V240Q190 231 180 240T160 240T140 240T120 240T100 240T80 240T60 240T40 240T20 240T0 240Z' fill='%23DDF1E7'/%3E%3C/svg%3E"),linear-gradient(#22B47D,#0E9163);background-repeat:repeat-x,no-repeat;background-size:200px 260px,100% 100%;animation:pgFill .95s cubic-bezier(.45,0,.25,1) .2s both}
+.pg-shine{position:absolute;left:0;top:0;background-image:linear-gradient(105deg,rgba(255,255,255,0) 40%,rgba(255,255,255,.5) 50%,rgba(255,255,255,0) 60%);background-size:300% 100%;background-repeat:no-repeat;animation:pgShine .6s ease-in-out 1.15s both}
+@keyframes pgFill{from{background-position:0 0,0 0}to{background-position:-200px -262px,0 0}}
+@keyframes pgShine{from{background-position:100% 0}to{background-position:0 0}}
 .pg-amt{margin-top:20px;font-size:48px;font-weight:800;letter-spacing:-1px;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums;animation:svIn .35s ease-out .3s both}
 .pg-txt{margin-top:6px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;animation:svIn .4s ease-out 1.2s both}
 .pg-txt b{font-size:17px;font-weight:600}
@@ -217,11 +218,8 @@ a{color:inherit;text-decoration:none}
 .saved.pig.out{animation:svOut .26s ease-in forwards}
 @keyframes svOut{to{opacity:0}}
 @keyframes svDown{to{transform:translateY(100%)}}
-@keyframes pgRise{from{transform:translateY(218px)}to{transform:translateY(-18px)}}
-@keyframes pgWave{from{transform:translateX(0)}to{transform:translateX(-240px)}}
-@keyframes pgShine{from{transform:translateX(-140px) skewX(-20deg)}to{transform:translateX(300px) skewX(-20deg)}}
 @keyframes pgSquash{30%{transform:scale(1.06,.93)}65%{transform:scale(.98,1.02)}}
-@media (prefers-reduced-motion:reduce){.saved.pig,.pg-pig,.pg-amt,.pg-txt,.pg-btns,.saved.pig .sv-goal{animation:none}.pg-rise{animation:none;transform:translateY(-18px)}.pg-shine{display:none}.pg-bit{animation:none;transform:rotate(var(--a)) translateX(var(--r)) rotate(calc(-1 * var(--a))) rotate(var(--rot))}}
+@media (prefers-reduced-motion:reduce){.saved.pig,.pg-pig,.pg-amt,.pg-txt,.pg-btns,.saved.pig .sv-goal{animation:none}.pg-glyph{animation:none;background-position:0 -262px,0 0}.pg-shine{display:none}.pg-bit{animation:none;transform:rotate(var(--a)) translateX(var(--r)) rotate(calc(-1 * var(--a))) rotate(var(--rot))}}
 @keyframes svPop{from{transform:scale(0)}}
 @keyframes svTick{to{stroke-dashoffset:0}}
 @keyframes svIn{from{opacity:0;transform:translateY(8px)}}
