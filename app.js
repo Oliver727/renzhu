@@ -10,7 +10,7 @@ const CATS = [
   { id: 'snack',   name: '零食', icon: 'cookie',         c: '#30B0C7', bg: '#E6F6F8', amt: 15, verb: '想买零食' },
   { id: 'shop',    name: '网购', icon: 'shopping_bag',   c: '#AF52DE', bg: '#F5EAFB', amt: 99, verb: '想网购' },
   { id: 'game',    name: '游戏', icon: 'sports_esports', c: '#5856D6', bg: '#EBEBFA', amt: 30, verb: '想充游戏' },
-  { id: 'other',   name: '其他', icon: 'more_horiz',     c: '#8E8E93', bg: '#F1F1F2', amt: 20, verb: '想花钱' }
+  { id: 'other',   name: '其他', icon: 'more_horiz',     c: '#8E8E93', bg: '#F2F2F7', amt: 20, verb: '想花钱' }
 ];
 const QUICK = ['takeout', 'tea', 'coffee', 'shop'];
 const GICONS = [['旅行','flight'],['数码','smartphone'],['耳机','headphones'],['学习','school'],['礼物','redeem'],['应急','shield'],['家','home'],['出行','directions_car'],['游戏','sports_esports'],['其他','star']];
@@ -332,10 +332,14 @@ function vHome() {
   const ws = weekStart(now);
   const thisW = sumRange(+ws, +addDays(ws, 7));
   const lastW = sumRange(+addDays(ws, -7), +ws);
+  const sod = new Date(now).setHours(0, 0, 0, 0);
+  const todayE = db.entries.filter(e => e.ts >= sod), todayS = todayE.reduce((n, e) => n + e.cents, 0);
   const dw = thisW - lastW;
-  const cmp = !thisW && !lastW ? '忍住一次就记一笔' : dw >= 0 ? ms('arrow_upward', '', 'font-size:13px') + '比上周多 ¥' + moneyS(dw) : ms('arrow_downward', '', 'font-size:13px') + '比上周少 ¥' + moneyS(-dw);
-  const days = [], dl = []; for (let i = 6; i >= 0; i--) { const d = addDays(now, -i); days.push(sumRange(+d, +addDays(d, 1))); dl.push(WD[d.getDay()]); }
-  const max = Math.max(...days, 1);
+  /* 一句话说明：只挑最有意义的那一件事，不重复大数字 */
+  const line = todayE.length ? `今天忍住了 ${todayE.length} 次，省下 <b>¥${moneyS(todayS)}</b>`
+    : thisW ? `本周已省 <b>¥${moneyS(thisW)}</b>，今天还没记`
+    : tot ? '这周还没记，忍住一次就点下面' : '忍住一次，就记一笔';
+  const cmpLine = thisW && lastW ? `${ms(dw >= 0 ? 'arrow_upward' : 'arrow_downward', '', 'font-size:14px')}本周比上周${dw >= 0 ? '多' : '少'} ¥${moneyS(Math.abs(dw))}` : '';
   const st = streak();
   const gs = goalState();
   const cur = gs.find(o => !o.g.done);
@@ -349,23 +353,20 @@ function vHome() {
         <svg viewBox="0 0 50 50" width="50" height="50"><circle cx="25" cy="25" r="${R}" fill="none" stroke="${col[2]}" stroke-width="5"/>${pf > 0 ? `<circle cx="25" cy="25" r="${R}" fill="none" stroke="${col[1]}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C * pf).toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 25 25)"/>` : ''}</svg>
         ${ms(GICONS[cur.g.icon][1], '', 'font-size:20px')}</span>
       <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="row-t" style="font-weight:600">${esc(cur.g.name)}</span><span class="row-s">已存 ¥${moneyS(cur.saved)} · 目标 ¥${moneyS(cur.g.cents)}</span></div>
-      <span class="num" style="font-size:17px;font-weight:700;color:${col[1]}">${Math.floor(cur.pct * 100)}%</span>${ms('chevron_right', 'o', 'font-size:22px;color:#C4C7CC;margin-left:-6px')}</a>`;
+      <span class="num" style="font-size:17px;font-weight:700;color:${col[1]}">${Math.floor(cur.pct * 100)}%</span>${ms('chevron_right', 'o', 'font-size:22px;color:#C7C7CC;margin-left:-6px')}</a>`;
   })() : `<a href="#/goal-new" class="goal-mini">
       <span class="ico" style="width:44px;height:44px;background:var(--green-bg);color:var(--green-d)"><svg viewBox="0 0 28 28" width="24" height="24" fill="currentColor" aria-hidden="true">${IC.flag}</svg></span>
-      <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:600">设一个存钱目标</span><span class="row-s">忍住的钱会自动存进目标</span></div>${ms('chevron_right', 'o', 'font-size:22px;color:#C4C7CC')}</a>`;
+      <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:600">设一个存钱目标</span><span class="row-s">忍住的钱会自动存进目标</span></div>${ms('chevron_right', 'o', 'font-size:22px;color:#C7C7CC')}</a>`;
 
   const totInt = money(tot, true), totDec = '.' + pad(Math.abs(Math.round(tot)) % 100);
-  const bigSize = totInt.length > 8 ? 38 : totInt.length > 6 ? 44 : 50;
+  const bigSize = totInt.length > 8 ? 42 : totInt.length > 6 ? 50 : 60;
   return `<div class="page">
     <div class="top home-top"><div style="display:flex;flex-direction:column;gap:2px"><span class="h-date">${now.getMonth() + 1}月${now.getDate()}日 星期${WD[now.getDay()]}</span><span class="h-title">${greet}</span></div>
 </div>
     <a href="#/stats" class="hero-wrap" aria-label="查看统计"><div class="hero">
-      <div class="hero-h"><span class="hero-l">${ms('savings', '', 'font-size:18px')}累计节省</span><span class="chip-w">${st ? ms('local_fire_department', '', 'font-size:14px') + '连续 ' + st + ' 天' : '今天还没记'}</span></div>
-      <div class="big"><span style="font-size:26px;opacity:.85;margin-right:2px">¥</span><span id="hero-int" data-to="${tot}" style="font-size:${bigSize}px">${money(ui.homeShown == null ? tot : ui.homeShown, true)}</span><span style="font-size:26px;opacity:.85">${totDec}</span></div>
-      <div class="hero-b">
-        <div class="wk-h"><span>本周 <b class="num">+¥${moneyS(thisW)}</b></span><span class="wk-c">${cmp}</span></div>
-        <div class="spark${ui.homeShown == null ? ' grow' : ''}" aria-label="近 7 天">${days.map((v, i) => `<div class="sp${i === 6 ? ' on' : ''}${v ? '' : ' z'}"><b><i style="height:${v ? Math.max(10, Math.round(Math.sqrt(v / max) * 60)) : 6}px;--i:${i}"></i></b><span>${i === 6 ? '今天' : dl[i]}</span></div>`).join('')}</div>
-      </div>
+      <div class="hero-h"><span class="hero-l">${ms('savings', '', 'font-size:20px')}累计节省</span>${st ? `<span class="chip-w">${ms('local_fire_department', '', 'font-size:14px')}连续 ${st} 天</span>` : ''}</div>
+      <div class="big"><span class="big-c">¥</span><span id="hero-int" data-to="${tot}" style="font-size:${bigSize}px">${money(ui.homeShown == null ? tot : ui.homeShown, true)}</span><span class="big-d">${totDec}</span></div>
+      <div class="hero-b"><span>${line}</span>${cmpLine ? `<span class="hero-cmp">${cmpLine}</span>` : ''}</div>
     </div></a>
     ${goalCard}
     <div class="sec">
@@ -393,13 +394,13 @@ function vAdd() {
   return `<div class="page full" style="gap:18px">
     <div class="top"><button class="icon-btn" data-a="back" aria-label="关闭">${ms('close', 'o')}</button><span class="bar-title">${s.editId ? '修改记录' : '记一笔'}</span><span class="spacer"></span></div>
     <div class="amt-box"><span class="h-sub">这次忍住，省下</span>
-      <div class="amt-big" id="amt"><span style="font-size:26px;color:#6B7280">¥</span><span id="amt-v" style="font-size:56px">${s.a}</span><span class="caret"></span></div></div>
+      <div class="amt-big" id="amt"><span style="font-size:26px;color:#6E6E73">¥</span><span id="amt-v" style="font-size:56px">${s.a}</span><span class="caret"></span></div></div>
     <div class="card" style="padding:16px 8px 12px;display:flex;flex-direction:column;gap:12px">
       <span style="font-size:14px;font-weight:700;padding-left:10px">原本想花在</span>
       <div class="cats" id="cats">${catsHtml()}</div>
     </div>
     <div style="display:flex;flex-direction:column;gap:10px">
-      <label class="field">${ms('edit', 'o', 'font-size:20px;color:#9CA3AF')}<input id="note" maxlength="40" placeholder="写一句（可不填）" value="${esc(s.note)}" enterkeyhint="done"></label>
+      <label class="field">${ms('edit', 'o', 'font-size:20px;color:#98989D')}<input id="note" maxlength="40" placeholder="写一句（可不填）" value="${esc(s.note)}" enterkeyhint="done"></label>
       <div class="chips" id="chips">${chipsHtml()}</div>
     </div>
     <div class="keys" style="margin-top:auto">${['1','2','3','4','5','6','7','8','9','.','0','del'].map(k => `<button class="key${k === '.' || k === 'del' ? ' plain' : ''}" data-a="key" data-k="${k}" aria-label="${k === 'del' ? '删除' : k}">${k === 'del' ? ms('backspace', 'o') : k}</button>`).join('')}</div>
@@ -605,7 +606,7 @@ function quickSheet(id) {
       <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:17px;font-weight:700">忍住了${c.name}</span><span class="row-s">这次省下多少？</span></div>
       <button class="es-x" data-q="cancel" aria-label="关闭">${ms('close', 'o')}</button>
     </div>
-    <div class="amt-big" style="justify-content:center;padding:6px 0 2px"><span style="font-size:26px;color:#6B7280">¥</span><span id="qs-v" style="font-size:56px">0</span><span class="caret"></span></div>
+    <div class="amt-big" style="justify-content:center;padding:6px 0 2px"><span style="font-size:26px;color:#6E6E73">¥</span><span id="qs-v" style="font-size:56px">0</span><span class="caret"></span></div>
     <div class="keys">${['1','2','3','4','5','6','7','8','9','.','0','del'].map(k => `<button class="key${k === '.' || k === 'del' ? ' plain' : ''}" data-q="key" data-k="${k}" aria-label="${k === 'del' ? '删除' : k}">${k === 'del' ? ms('backspace', 'o') : k}</button>`).join('')}</div>
     <button class="btn" data-q="save" id="qs-save" disabled>${ms('savings')}存进存钱罐</button>
   </div>`;
@@ -816,35 +817,35 @@ function vGoals() {
     const pct = cur.pct;
     const per = left > 0 ? Math.ceil(remain / left / 100) : 0;
     const tipTxt = left > 0
-      ? `每天节省 <b class="num" style="color:#111827">¥${per.toLocaleString('en-US')}</b>，就能在 ${md(parseDay(g.deadline))}前存够`
-      : `已过目标日，还差 <b class="num" style="color:#111827">¥${moneyS(remain)}</b>，加油`;
+      ? `每天节省 <b class="num" style="color:#1D1D1F">¥${per.toLocaleString('en-US')}</b>，就能在 ${md(parseDay(g.deadline))}前存够`
+      : `已过目标日，还差 <b class="num" style="color:#1D1D1F">¥${moneyS(remain)}</b>，加油`;
     const nextIdx = [0.25, 0.5, 0.75, 1].findIndex(p => pct < p);
     main = `<div class="card" style="padding:20px;display:flex;flex-direction:column;gap:20px">
       <div style="display:flex;align-items:center;gap:12px">
         <span class="ico" style="width:46px;height:46px;border-radius:13px;background:${col[2]};color:${col[1]}">${ms(GICONS[g.icon][1], '', 'font-size:26px')}</span>
         <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="row-t" style="font-size:17px;font-weight:700">${esc(g.name)}</span>
-          <span style="display:flex;align-items:center;gap:4px;font-size:12px;color:#9CA3AF">${ms('event', 'o', 'font-size:15px')}${md(parseDay(g.deadline))} · ${left > 0 ? '还有 ' + left + ' 天' : left === 0 ? '就是今天' : '已过 ' + (-left) + ' 天'}</span></div>
-        <button class="icon-btn" style="width:36px;height:36px;border:0;background:#F1F2F4;color:#6B7280" data-a="gmenu" data-id="${g.id}" aria-label="更多">${ms('more_horiz')}</button>
+          <span style="display:flex;align-items:center;gap:4px;font-size:12px;color:#98989D">${ms('event', 'o', 'font-size:15px')}${md(parseDay(g.deadline))} · ${left > 0 ? '还有 ' + left + ' 天' : left === 0 ? '就是今天' : '已过 ' + (-left) + ' 天'}</span></div>
+        <button class="icon-btn" style="width:36px;height:36px;border:0;background:#F2F2F7;color:#6E6E73" data-a="gmenu" data-id="${g.id}" aria-label="更多">${ms('more_horiz')}</button>
       </div>
       <div style="display:flex;align-items:center;gap:22px">
         <div class="ring"><svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true"><circle cx="74" cy="74" r="${R}" fill="none" stroke="${col[2]}" stroke-width="12"/>${pct > 0 ? `<circle cx="74" cy="74" r="${R}" fill="none" stroke="${col[1]}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(C * pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 74 74)"/>` : ''}</svg>
-          <div class="ring-c"><span class="num" style="font-weight:800;font-size:36px;letter-spacing:-1.2px;line-height:1">${Math.floor(pct * 100)}<span style="font-size:18px;color:#6B7280">%</span></span><span style="font-size:12px;color:#9CA3AF;margin-top:4px">已完成</span></div></div>
+          <div class="ring-c"><span class="num" style="font-weight:800;font-size:36px;letter-spacing:-1.2px;line-height:1">${Math.floor(pct * 100)}<span style="font-size:18px;color:#6E6E73">%</span></span><span style="font-size:12px;color:#98989D;margin-top:4px">已完成</span></div></div>
         <div style="flex:1;display:flex;flex-direction:column;gap:14px;min-width:0">
           <div style="display:flex;flex-direction:column;gap:2px"><span class="mut2" style="font-size:12px">已存</span><span class="num" style="font-weight:800;font-size:24px;letter-spacing:-.6px">¥${moneyS(cur.saved)}</span></div>
-          <div style="height:1px;background:#EEF0F3"></div>
+          <div style="height:1px;background:#E5E5EA"></div>
           <div style="display:flex;gap:16px">
-            <div style="display:flex;flex-direction:column;gap:2px"><span class="mut2" style="font-size:12px">还差</span><span class="num" style="font-weight:700;font-size:16px;color:#374151">¥${moneyS(remain)}</span></div>
-            <div style="display:flex;flex-direction:column;gap:2px"><span class="mut2" style="font-size:12px">目标</span><span class="num" style="font-weight:700;font-size:16px;color:#374151">¥${moneyS(g.cents)}</span></div>
+            <div style="display:flex;flex-direction:column;gap:2px"><span class="mut2" style="font-size:12px">还差</span><span class="num" style="font-weight:700;font-size:16px;color:#3A3A3C">¥${moneyS(remain)}</span></div>
+            <div style="display:flex;flex-direction:column;gap:2px"><span class="mut2" style="font-size:12px">目标</span><span class="num" style="font-weight:700;font-size:16px;color:#3A3A3C">¥${moneyS(g.cents)}</span></div>
           </div>
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px">
         <div class="ms-dots">
-          <div style="position:absolute;left:11px;right:11px;height:4px;border-radius:2px;background:#EEF0F3"></div>
+          <div style="position:absolute;left:11px;right:11px;height:4px;border-radius:2px;background:#E5E5EA"></div>
           <div style="position:absolute;left:11px;width:calc((100% - 22px) * ${Math.min(1, pct).toFixed(3)});height:4px;border-radius:2px;background:${col[1]}"></div>
-          <div style="position:relative;display:flex;justify-content:space-between;width:100%">${[0, 1, 2, 3].map(i => mst[i] ? `<span class="dot" style="background:${col[1]}">${ms('check')}</span>` : `<span class="dot" style="background:#fff;box-shadow:inset 0 0 0 3px ${i === nextIdx ? col[1] : '#E5E7EB'}"></span>`).join('')}</div>
+          <div style="position:relative;display:flex;justify-content:space-between;width:100%">${[0, 1, 2, 3].map(i => mst[i] ? `<span class="dot" style="background:${col[1]}">${ms('check')}</span>` : `<span class="dot" style="background:#fff;box-shadow:inset 0 0 0 3px ${i === nextIdx ? col[1] : '#D1D1D6'}"></span>`).join('')}</div>
         </div>
-        <div style="display:flex;justify-content:space-between;font-size:11px;color:#9CA3AF">${[25, 50, 75, 100].map((p, i) => `<span style="width:72px;text-align:${i === 0 ? 'left' : i === 3 ? 'right' : 'center'};${i === nextIdx ? 'color:' + col[1] + ';font-weight:700' : ''}">${p}%${mst[i] ? ' · ' + mdShort(new Date(mst[i])) : i === nextIdx ? ' 下一站' : ''}</span>`).join('')}</div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#98989D">${[25, 50, 75, 100].map((p, i) => `<span style="width:72px;text-align:${i === 0 ? 'left' : i === 3 ? 'right' : 'center'};${i === nextIdx ? 'color:' + col[1] + ';font-weight:700' : ''}">${p}%${mst[i] ? ' · ' + mdShort(new Date(mst[i])) : i === nextIdx ? ' 下一站' : ''}</span>`).join('')}</div>
       </div>
       <div class="tip" style="background:${col[3]}">${ms('trending_up', '', 'color:' + col[1])}<span>${tipTxt}</span></div>
     </div>`;
@@ -859,7 +860,7 @@ function vGoals() {
       <div class="card ilist">${GTPL.map((t, i) => { const col = GCOLORS[t[2]]; return `<button class="irow" data-a="gtpl" data-i="${i}">
         <span class="ico" style="width:36px;height:36px;border-radius:10px;background:${col[2]};color:${col[1]}">${ms(GICONS[t[1]][1], '', 'font-size:21px')}</span>
         <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span class="row-t">${t[0]}</span><span class="row-s">${t[3]}</span></div>
-        ${ms('chevron_right', 'o', 'font-size:22px;color:#C4C7CC')}</button>`; }).join('')}</div></div>`;
+        ${ms('chevron_right', 'o', 'font-size:22px;color:#C7C7CC')}</button>`; }).join('')}</div></div>`;
   }
   const row = o => {
     const g = o.g, col = GCOLORS[g.color];
@@ -949,7 +950,7 @@ function gPreview() {
   const dl = gDeadline(), left = daysLeft(dl);
   const per = cents && left > 0 ? Math.ceil(cents / left / 100) : 0;
   return `<div style="position:relative;width:92px;height:92px;flex:none">
-      <svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="40" fill="none" stroke="#EEF0F3" stroke-width="8"/><circle cx="46" cy="46" r="40" fill="none" stroke="${col[1]}" stroke-width="8" stroke-linecap="round" stroke-dasharray="6 251.3" transform="rotate(-90 46 46)"/></svg>
+      <svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="40" fill="none" stroke="#E5E5EA" stroke-width="8"/><circle cx="46" cy="46" r="40" fill="none" stroke="${col[1]}" stroke-width="8" stroke-linecap="round" stroke-dasharray="6 251.3" transform="rotate(-90 46 46)"/></svg>
       <span style="position:absolute;inset:20px;border-radius:17px;background:${col[2]};color:${col[1]};display:grid;place-items:center">${ms(GICONS[s.icon][1], '', 'font-size:28px')}</span></div>
     <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">
       <span class="mut2" style="font-size:12px">预览</span>
@@ -966,13 +967,14 @@ function vMe() {
   const days = first ? Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(first).setHours(0, 0, 0, 0)) / 864e5) + 1 : 0;
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   // 参照 iOS「设置」：实心彩色小方块图标 + 白色符号，右侧灰色数值 + 箭头
-  const item = (a, icon, bg, t, val) => `<button class="irow" data-a="${a}"><span class="sico" style="background:${bg}">${ms(icon)}</span><span class="irow-t">${t}</span>${val ? `<span class="irow-v num">${val}</span>` : ''}${ms('chevron_right', 'o', 'font-size:22px;color:#C4C7CC;margin-left:-4px')}</button>`;
+  const item = (a, icon, bg, t, val) => `<button class="irow" data-a="${a}"><span class="sico" style="background:${bg}">${ms(icon)}</span><span class="irow-t">${t}</span>${val ? `<span class="irow-v num">${val}</span>` : ''}${ms('chevron_right', 'o', 'font-size:22px;color:#C7C7CC;margin-left:-4px')}</button>`;
   return `<div class="page">
     <div class="top"><span class="h-title">我的</span></div>
     <div class="card me-card">
       <div class="me-head">
-        <img src="icons/icon-192.png" alt="" width="60" height="60">
-        <div style="display:flex;flex-direction:column;gap:2px;min-width:0"><b>忍住</b><span>${first ? `${first.getFullYear()} 年 ${first.getMonth() + 1} 月 ${first.getDate()} 日开始 · 第 ${days} 天` : '记下第一笔，从今天开始'}</span></div>
+        <span class="me-cap">已经坚持</span>
+        <b class="num">${days}<small>天</small></b>
+        <span class="me-sub">${first ? `从 ${first.getFullYear()} 年 ${first.getMonth() + 1} 月 ${first.getDate()} 日开始` : '记下第一笔，从今天开始'}</span>
       </div>
       <div class="me-stats">
         <div><span>累计节省</span><b class="num" style="color:var(--green-d)">¥${moneyS(total())}</b></div>
@@ -1004,7 +1006,7 @@ function vHistory() {
     <div class="top"><button class="icon-btn" data-a="back" aria-label="返回">${ms('arrow_back', 'o')}</button><span class="bar-title">全部记录</span><span class="spacer"></span></div>
     ${groups.length ? groups.map(g => `<div class="sec" style="gap:6px"><div class="day-h"><span>${g.k === today ? '今天' : g.k === yest ? '昨天' : md(g.d) + ' 周' + WD[g.d.getDay()]}</span><span class="num" style="font-weight:700">+¥${moneyS(g.sum)}</span></div>
       <div class="card list grp">${g.items.map(rowEntry).join('')}</div></div>`).join('') : '<div class="card empty">还没有记录</div>'}
-    <div style="text-align:center;font-size:12px;color:#9CA3AF">点一条记录可以修改或删除</div>
+    <div style="text-align:center;font-size:12px;color:#98989D">点一条记录可以修改或删除</div>
   </div>${tabbar('')}`;
 }
 
