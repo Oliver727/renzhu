@@ -150,7 +150,7 @@ window.addEventListener('hashchange', () => render());
 
 function tabbar(on) {
   const t = (r, icon, name) => `<a href="#/${r}" class="tab${on === r ? ' on' : ''}">${ms(icon, on === r ? '' : 'o')}${name}</a>`;
-  return `<nav class="tabbar"><div class="tabs">${t('home', 'home', '首页')}${t('stats', 'bar_chart', '统计')}${t('goals', 'flag', '目标')}${t('me', 'person', '我的')}</div><a href="#/add" class="tab-add" aria-label="记一笔">${ms('add')}</a></nav>`;
+  return `<nav class="tabbar"><div class="tabs">${t('home', 'home', '首页')}${t('stats', 'bar_chart', '统计')}<a href="#/add" class="tab-add" aria-label="记一笔">${ms('add')}</a>${t('goals', 'flag', '目标')}${t('me', 'person', '我的')}</div></nav>`;
 }
 
 /* ---------- 首页 ---------- */
