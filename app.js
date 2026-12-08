@@ -171,8 +171,11 @@ function sqPaint(el) {
   if (!w || !h) return;
   const d = sqD(w, h, o.rs);
   el.style.clipPath = `path('${d}')`;
-  if (o.bw) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${d}" fill="none" stroke="${o.bc}" stroke-width="${o.bw * 2}"/></svg>`;
+  const strokes = [];
+  if (o.bw) strokes.push([o.bc, o.bw]);
+  if (o.ring) strokes.push(o.ring);
+  if (strokes.length) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${strokes.map(([c, sw]) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${sw * 2}"/>`).join('')}</svg>`;
     el.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")` + (o.bi && o.bi !== 'none' ? ', ' + o.bi : '');
     el.style.backgroundSize = '100% 100%' + (o.bi && o.bi !== 'none' ? ', ' + o.bs : '');
     el.style.backgroundRepeat = 'no-repeat';
@@ -190,8 +193,12 @@ function sqOne(el) {
   const w = el.offsetWidth, h = el.offsetHeight;
   if (w && h && mx >= Math.min(w, h) / 2 - 0.5) return;   // 胶囊：两头本来就是半圆
   const bw = cs.borderTopStyle === 'solid' ? parseFloat(cs.borderTopWidth) : 0;
-  el._sq = { rs, bw, bc: cs.borderTopColor, bi: cs.backgroundImage, bs: cs.backgroundSize };
+  // 选中态常用的「内描边」(inset box-shadow) 也改成沿同一条曲线画，否则四角会被裁断
+  const m = cs.boxShadow.match(/^(rgba?\([^)]*\)) 0px 0px 0px ([\d.]+)px inset$/);
+  const ring = m ? [m[1], parseFloat(m[2])] : null;
+  el._sq = { rs, bw, bc: cs.borderTopColor, bi: cs.backgroundImage, bs: cs.backgroundSize, ring };
   el.style.borderRadius = '0';
+  if (ring) el.style.boxShadow = 'none';
   if (bw) el.style.borderColor = 'transparent';
   sqPaint(el);
   sqRO.observe(el);
