@@ -1,5 +1,5 @@
 /* 忍住 · Service Worker：本地文件预缓存，字体首次联网后缓存，之后完全离线可用 */
-const VERSION = 'renzhu-v4';
+const VERSION = 'renzhu-v5';
 const CORE = [
   './',
   './index.html',
@@ -52,10 +52,9 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // 其他本地文件：先用缓存，同时后台更新
-  e.respondWith(caches.open(VERSION).then(async c => {
-    const hit = await c.match(req, { ignoreSearch: true });
-    const net = fetch(req).then(res => { if (res && res.ok) c.put(req, res.clone()); return res; }).catch(() => hit);
-    return hit || net;
-  }));
+  // 其他本地文件：联网时总是取最新，离线时用缓存
+  e.respondWith(caches.open(VERSION).then(c =>
+    fetch(req, { cache: 'no-cache' }).then(res => { if (res && res.ok) c.put(req, res.clone()); return res; })
+      .catch(() => c.match(req, { ignoreSearch: true }))
+  ));
 });
