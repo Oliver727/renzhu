@@ -85,10 +85,16 @@ function streak() {
   while (days.has(dkey(d))) { n++; d = addDays(d, -1); }
   return n;
 }
-function lastAmt(cat) {
-  for (let i = db.entries.length - 1; i >= 0; i--) if (db.entries[i].cat === cat) return db.entries[i].cents;
-  return catOf(cat).amt * 100;
+function quickAmt(cat) { return (db.quick && db.quick[cat]) || catOf(cat).amt * 100; }
+/* 快捷卡片：你最常记的 4 类，不够时用默认补齐 */
+function quickCats() {
+  const n = {};
+  db.entries.forEach(e => { n[e.cat] = (n[e.cat] || 0) + 1; });
+  const list = Object.keys(n).filter(k => k !== 'other' && CATS.some(c => c.id === k)).sort((a, b) => n[b] - n[a]).slice(0, 4);
+  for (const id of QUICK) if (list.length < 4 && !list.includes(id)) list.push(id);
+  return list;
 }
+const amtStr = c => String(Math.round(c) / 100);
 
 /* 目标：钱按顺序流进还没完成的目标，完成的目标封存 */
 function goalState() {
@@ -191,10 +197,11 @@ function vHome() {
     </div>
     ${goalCard}
     <div class="sec">
-      <div class="sec-h"><span class="sec-t">刚刚忍住了？</span><a href="#/add" class="link">自定义金额</a></div>
-      <div class="quick">${QUICK.map(id => { const c = catOf(id), a = lastAmt(id); return `<button class="tile" data-a="quick" data-cat="${id}">
+      <div class="sec-h"><span class="sec-t">刚刚忍住了？</span><span class="mut2" style="font-size:12px">点一下就存 · 长按改金额</span></div>
+      <div class="quick">${quickCats().map(id => { const c = catOf(id); return `<button class="tile" data-a="quick" data-cat="${id}">
         <span class="ico" style="background:${c.bg};color:${c.c}">${ms(c.icon, '', 'font-size:22px')}</span>
-        <span style="font-size:13px;font-weight:500">${c.name} <span class="num mut2" style="font-weight:600">${moneyS(a)}</span></span></button>`; }).join('')}</div>
+        <span style="font-size:12px;color:#6B7280">${c.name}</span>
+        <span class="num" style="font-size:16px;font-weight:800;letter-spacing:-.3px;line-height:1">¥${moneyS(quickAmt(id))}</span></button>`; }).join('')}</div>
     </div>
     <div class="sec" style="gap:4px">
       <div class="sec-h" style="margin-bottom:6px"><span class="sec-t">最近</span>${db.entries.length ? '<a href="#/history" class="link">全部</a>' : ''}</div>
@@ -214,7 +221,7 @@ function rowEntry(e) {
 function vAdd() {
   const s = ui.add;
   return `<div class="page full" style="gap:18px">
-    <div class="top"><button class="icon-btn" data-a="back" aria-label="关闭">${ms('close', 'o')}</button><span class="bar-title">记一笔</span><span class="spacer"></span></div>
+    <div class="top"><button class="icon-btn" data-a="back" aria-label="关闭">${ms('close', 'o')}</button><span class="bar-title">${s.editId ? '修改记录' : '记一笔'}</span><span class="spacer"></span></div>
     <div class="amt-box"><span class="h-sub">这次忍住，省下</span>
       <div class="amt-big" id="amt"><span style="font-size:26px;color:#6B7280">¥</span><span id="amt-v" style="font-size:56px">${s.a}</span><span class="caret"></span></div></div>
     <div class="card" style="padding:16px 8px 12px;display:flex;flex-direction:column;gap:12px">
@@ -226,7 +233,7 @@ function vAdd() {
       <div class="chips" id="chips">${chipsHtml()}</div>
     </div>
     <div class="keys" style="margin-top:auto">${['1','2','3','4','5','6','7','8','9','.','0','del'].map(k => `<button class="key${k === '.' || k === 'del' ? ' plain' : ''}" data-a="key" data-k="${k}" aria-label="${k === 'del' ? '删除' : k}">${k === 'del' ? ms('backspace', 'o') : k}</button>`).join('')}</div>
-    <button class="btn" data-a="save" id="save">${ms('savings')}存进存钱罐</button>
+    <button class="btn" data-a="save" id="save">${s.editId ? ms('check') + '保存修改' : ms('savings') + '存进存钱罐'}</button>
   </div>`;
 }
 function catsHtml() {
@@ -246,6 +253,7 @@ function pressKey(k) {
   const el = document.getElementById('amt-v');
   if (el) el.textContent = a;
 }
+let lastSaved = null;
 function addEntry(cents, cat, note) {
   const before = new Set(db.goals.filter(g => g.done).map(g => g.id));
   const e = { id: uid(), cents, cat, note: (note || '').trim().slice(0, 40), ts: Date.now() };
@@ -253,38 +261,125 @@ function addEntry(cents, cat, note) {
   persist();
   const gs = goalState();
   const doneNow = gs.find(o => o.g.done && !before.has(o.g.id));
-  showSaved(e, doneNow && doneNow.g);
+  lastSaved = { id: e.id, doneId: doneNow ? doneNow.g.id : null, from: route() };
+  showSaved(e, doneNow && doneNow.g, gs.find(o => !o.g.done));
 }
-function showSaved(e, doneGoal) {
+const WAVE = (() => { let d = 'M-240 0 Q-220 -9 -200 0'; for (let x = -200; x < 560; x += 40) d += ` T${x + 40} 0`; return d + ' V400 H-240 Z'; })();
+const BITS = [[-172,152,'star','#FFC83D',28,-12],[-150,192,'dot','#12A06F',10,0],[-143,138,'confetti','#7653D9',0,25],
+  [-125,168,'favorite','#E4577F',22,-10],[-110,142,'diamond','#2F80D1',0,45],[-70,146,'auto_awesome','#12A06F',24,0],
+  [-52,178,'confetti','#FFC83D',0,-30],[-34,150,'eco','#2BC48A',24,20],[-14,178,'dot','#E4577F',8,0],
+  [6,150,'diamond','#FFC83D',0,45],[16,182,'confetti','#2F80D1',0,60],[-190,180,'auto_awesome','#FFC83D',18,0],[160,150,'dot','#7653D9',9,0]];
+function bitsHtml() {
+  return BITS.map(([a, r, k, c, sz, rot], i) => {
+    const inner = k === 'dot' ? `<span style="width:${sz}px;height:${sz}px;border-radius:50%;background:${c}"></span>`
+      : k === 'confetti' ? `<span style="width:6px;height:16px;border-radius:3px;background:${c}"></span>`
+      : k === 'diamond' ? `<span style="width:11px;height:11px;border-radius:3px;background:${c}"></span>`
+      : `<span class="ms" style="font-size:${sz}px;color:${c}">${k}</span>`;
+    return `<span class="bit a-burst" style="--a:${a}deg;--r:${r}px;--rot:${rot}deg;animation-delay:${(i * 0.025).toFixed(3)}s">${inner}</span>`;
+  }).join('');
+}
+function showSaved(e, doneGoal, cur) {
   const c = catOf(e.cat);
   const amt = moneyS(e.cents);
-  const size = Math.min(28, Math.floor(70 / ((amt.length + 1) * 0.62)));
+  const T = `<text x="120" y="238" text-anchor="middle" font-family="Material Symbols Rounded" font-size="240" style="font-variation-settings:'FILL' 1,'wght' 500,'opsz' 48;font-feature-settings:'liga'">savings</text>`;
+  let goalHtml = '';
+  if (doneGoal) goalHtml = `<span class="saved-goal">${ms('check_circle', '', 'font-size:18px')}「${esc(doneGoal.name)}」存够了！</span>`;
+  else if (cur) {
+    const col = GCOLORS[cur.g.color], p = Math.floor(cur.pct * 100);
+    goalHtml = `<a href="#/goals" class="saved-gcard" data-a="saved-done"><span class="ico" style="width:34px;height:34px;border-radius:11px;background:${col[2]};color:${col[1]}">${ms(GICONS[cur.g.icon][1], '', 'font-size:20px')}</span>
+      <div style="display:flex;flex-direction:column;gap:6px;width:170px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span class="row-t" style="font-size:13px;font-weight:600">${esc(cur.g.name)}</span><b class="num" style="color:${col[1]}">${p}%</b></div>
+      <div class="prog" style="height:5px"><div style="width:${(cur.pct * 100).toFixed(1)}%;background:${col[1]}"></div></div></div></a>`;
+  }
   const el = document.createElement('div');
   el.className = 'saved';
   el.innerHTML = `<div class="saved-in">
-    <div class="stage" role="img" aria-label="写着 ¥${amt} 的金币投进存钱罐">
-      <div class="s-glow"></div>
-      <div class="s-coin" style="font-size:${size}px">¥${amt}</div>
-      <span class="ms s-pig">savings</span>
-      <span class="s-plus">+¥${amt}</span>
-      <span class="ms s-pop" style="left:26px;top:120px;font-size:26px;color:#FFC83D">star</span>
-      <span class="ms s-pop" style="right:24px;top:104px;font-size:22px;color:#12A06F;animation-delay:.08s">auto_awesome</span>
-      <span class="s-pop" style="right:34px;top:250px;width:14px;height:14px;border-radius:7px;background:#FFC83D;animation-delay:.14s"></span>
-      <span class="s-pop" style="left:40px;top:262px;width:10px;height:10px;border-radius:5px;background:#12A06F;animation-delay:.1s"></span>
+    <div class="stage" role="img" aria-label="小猪被装满，开心地晃了晃">
+      <div class="p-halo a-halo"></div>
+      ${bitsHtml()}
+      <span class="p-plus a-plus">+¥${amt}</span>
+      <div class="p-pig a-hop">
+        <svg width="240" height="240" viewBox="0 0 240 240" aria-hidden="true">
+          <defs><clipPath id="pigClip">${T}</clipPath>
+          <linearGradient id="shineG" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+          <circle cx="159.5" cy="98" r="12" fill="#FFFFFF"/>
+          ${T.replace('<text ', '<text fill="#DDF1E7" ')}
+          <g clip-path="url(#pigClip)">
+            <g class="a-rise"><g class="a-wave"><path d="${WAVE}" fill="#12A06F"/></g></g>
+            <rect class="a-shine" x="0" y="-20" width="70" height="280" fill="url(#shineG)"/>
+          </g>
+        </svg>
+      </div>
     </div>
-    <div class="saved-t s-text">
+    <div class="saved-t a-in">
       <span style="font-size:24px;font-weight:700">存进存钱罐了</span>
       <span style="font-size:15px;color:#6B7280">没花在${c.name}上的 <b class="num" style="color:#0F8A5F">¥${amt}</b></span>
-      <span class="saved-total">${ms('savings', '', 'font-size:16px;color:#12A06F')}累计守住 <b class="num" style="color:#111827">¥${money(total())}</b></span>
-      ${doneGoal ? `<span class="saved-goal">${ms('check_circle', '', 'font-size:18px')}「${esc(doneGoal.name)}」存够了！</span>` : ''}
+      ${goalHtml}
     </div>
-    <div class="saved-btns s-text">
+    <div class="saved-btns a-in">
       <button class="btn" data-a="saved-done">完成</button>
-      <button class="btn ghost" data-a="saved-again">再记一笔</button>
+      <div style="display:flex;gap:10px">
+        <button class="btn-line" data-a="saved-undo">${ms('undo', 'o')}撤销这笔</button>
+        <button class="btn-line" data-a="saved-edit" style="color:#0F8A5F">${ms('edit', 'o')}改金额/备注</button>
+      </div>
     </div></div>`;
   document.body.appendChild(el);
-  if (navigator.vibrate) setTimeout(() => navigator.vibrate(15), 1350);
+  if (navigator.vibrate) setTimeout(() => navigator.vibrate(18), 1500);
 }
+
+/* ---------- 长按改快捷金额 ---------- */
+function quickSheet(id) {
+  const c = catOf(id);
+  let cur = quickAmt(id);
+  const presets = [...new Set([10, 15, 20, 25, 35, 50, c.amt])].sort((a, b) => a - b).slice(0, 6).map(x => x * 100);
+  const bg = document.createElement('div');
+  bg.className = 'sheet-bg';
+  const chips = () => presets.map(v => `<button class="qchip${v === cur ? ' on' : ''}" data-q="pick" data-v="${v}">¥${moneyS(v)}</button>`).join('');
+  bg.innerHTML = `<div class="qsheet">
+    <span class="grab"></span>
+    <div style="display:flex;align-items:center;gap:12px">
+      <span class="ico" style="width:46px;height:46px;border-radius:15px;background:${c.bg};color:${c.c}">${ms(c.icon, '', 'font-size:26px')}</span>
+      <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:17px;font-weight:700">${c.name} · 快捷金额</span><span class="row-s">首页点一下「${c.name}」就存这么多</span></div>
+    </div>
+    <div class="amt-big" style="justify-content:center;padding:4px 0"><span style="font-size:26px;color:#6B7280">¥</span><span id="qs-v" style="font-size:56px">${moneyS(cur)}</span></div>
+    <div class="qgrid" id="qs-chips">${chips()}</div>
+    <label class="field" style="background:#F6F7F9;border:0">${ms('edit', 'o', 'font-size:20px;color:#9CA3AF')}<input id="qs-in" inputmode="decimal" placeholder="其他金额" enterkeyhint="done"></label>
+    <div style="display:flex;gap:10px">
+      <button class="btn-line" data-q="cancel" style="height:54px">取消</button>
+      <button class="btn" data-q="save" style="flex:2;height:54px">保存</button>
+    </div>
+    ${db.quick && db.quick[id] ? `<button class="qs-reset" data-q="reset">恢复默认 ¥${c.amt}</button>` : ''}
+  </div>`;
+  const close = () => bg.remove();
+  const inp = bg.querySelector('#qs-in');
+  inp.addEventListener('input', () => {
+    const v = parseAmt(inp.value);
+    if (v) { cur = v; bg.querySelector('#qs-v').textContent = moneyS(v); bg.querySelector('#qs-chips').innerHTML = chips(); }
+  });
+  bg.addEventListener('click', ev => {
+    if (ev.target === bg) return close();
+    const b = ev.target.closest('[data-q]'); if (!b) return;
+    const q = b.dataset.q;
+    if (q === 'cancel') return close();
+    if (q === 'pick') { cur = +b.dataset.v; inp.value = ''; bg.querySelector('#qs-v').textContent = moneyS(cur); bg.querySelector('#qs-chips').innerHTML = chips(); return; }
+    if (q === 'reset') { if (db.quick) delete db.quick[id]; persist(); close(); render(true); toast(`${c.name}恢复为 ¥${c.amt}`); return; }
+    if (q === 'save') {
+      if (!cur) { toast('填一个金额'); return; }
+      db.quick = db.quick || {}; db.quick[id] = cur; persist(); close(); render(true); toast(`点「${c.name}」会存 ¥${moneyS(cur)}`);
+    }
+  });
+  document.body.appendChild(bg);
+}
+let lpTimer = null, lpFired = false, lpStart = null;
+document.addEventListener('pointerdown', ev => {
+  const t = ev.target.closest('.tile[data-a="quick"]'); if (!t) return;
+  lpFired = false; lpStart = [ev.clientX, ev.clientY];
+  lpTimer = setTimeout(() => { lpFired = true; if (navigator.vibrate) navigator.vibrate(10); quickSheet(t.dataset.cat); }, 450);
+});
+const lpCancel = () => { clearTimeout(lpTimer); lpTimer = null; };
+document.addEventListener('pointerup', lpCancel);
+document.addEventListener('pointercancel', lpCancel);
+document.addEventListener('pointermove', ev => { if (lpTimer && lpStart && Math.hypot(ev.clientX - lpStart[0], ev.clientY - lpStart[1]) > 10) lpCancel(); });
+document.addEventListener('contextmenu', ev => { if (ev.target.closest('.tile')) ev.preventDefault(); });
 
 /* ---------- 统计 ---------- */
 function periodInfo(p) {
@@ -605,11 +700,15 @@ const AFTER = {
     f.addEventListener('change', () => { if (f.files[0]) doImport(f.files[0]); f.value = ''; });
   }
 };
+function editEntry(e, ret) {
+  ui.add = { a: amtStr(e.cents), cat: Math.max(0, CATS.findIndex(c => c.id === e.cat)), note: e.note || '', editId: e.id, ret };
+  if (route() === 'add') render(); else go('add');
+}
 function back(fallback) { if (history.length > 1) history.back(); else go(fallback || 'home'); }
 
 const ACT = {
   back() { back(); },
-  quick(d) { addEntry(lastAmt(d.cat), d.cat, ''); },
+  quick(d) { if (lpFired) { lpFired = false; return; } addEntry(quickAmt(d.cat), d.cat, ''); },
   cat(d) { ui.add.cat = +d.i; document.getElementById('cats').innerHTML = catsHtml(); },
   chip(d) { ui.add.note = ui.add.note === d.t ? '' : d.t; document.getElementById('note').value = ui.add.note; document.getElementById('chips').innerHTML = chipsHtml(); },
   key(d) { pressKey(d.k); },
@@ -617,21 +716,46 @@ const ACT = {
     const cents = parseAmt(ui.add.a);
     if (!cents) { const a = document.getElementById('amt'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); return; }
     const note = (document.getElementById('note') || {}).value || '';
+    if (ui.add.editId) {
+      const e = db.entries.find(x => x.id === ui.add.editId);
+      const ret = ui.add.ret || 'home', catId = CATS[ui.add.cat].id;
+      ui.add = { a: '0', cat: 0, note: '' };
+      if (e) { e.cents = cents; e.cat = catId; e.note = note.trim().slice(0, 40); persist(); goalState(); toast('已修改'); }
+      location.replace('#/' + ret);
+      return;
+    }
     addEntry(cents, CATS[ui.add.cat].id, note);
     ui.add = { a: '0', cat: ui.add.cat, note: '' };
   },
   'saved-done'(d, el) {
     el.closest('.saved').remove();
-    if (route() === 'add') { location.replace('#/home'); } else render(true);
+    lastSaved = null;
+    const to = el.getAttribute('href') === '#/goals' ? 'goals' : 'home';
+    if (route() === 'add') location.replace('#/' + to);
+    else if (to === 'goals') go('goals'); else render(true);
   },
-  'saved-again'(d, el) {
+  'saved-undo'(d, el) {
     el.closest('.saved').remove();
-    if (route() === 'add') render(); else go('add');
+    const ls = lastSaved; lastSaved = null;
+    if (!ls) return;
+    const e = db.entries.find(x => x.id === ls.id);
+    db.entries = db.entries.filter(x => x.id !== ls.id);
+    if (ls.doneId) { const g = db.goals.find(x => x.id === ls.doneId); if (g) g.done = null; }
+    persist();
+    if (route() === 'add' && e) { ui.add = { a: amtStr(e.cents), cat: Math.max(0, CATS.findIndex(c => c.id === e.cat)), note: e.note }; render(); }
+    else render(true);
+    toast('已撤销这笔');
+  },
+  'saved-edit'(d, el) {
+    el.closest('.saved').remove();
+    const ls = lastSaved; lastSaved = null;
+    const e = ls && db.entries.find(x => x.id === ls.id); if (!e) return;
+    editEntry(e, route() === 'add' ? 'home' : route());
   },
   entry(d) {
     const e = db.entries.find(x => x.id === d.id); if (!e) return;
     const c = catOf(e.cat);
-    sheet(`${c.name} · ¥${money(e.cents)} · ${relTime(e.ts)}`, [['删除这条记录', () => {
+    sheet(`${c.name} · ¥${money(e.cents)} · ${relTime(e.ts)}`, [['修改这条记录', () => editEntry(e, route())], ['删除这条记录', () => {
       db.entries = db.entries.filter(x => x.id !== d.id); persist(); render(true); toast('已删除');
     }, 'danger']]);
   },
@@ -669,7 +793,10 @@ window.addEventListener('pageshow', e => { if (e.persisted) render(true); });
 /* 跨天打开时刷新「今天」相关数字 */
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !document.querySelector('.saved,.sheet-bg') && !['add', 'goal-new'].includes(route())) render(true); });
 /* 新建目标页每次进入都重置 */
-window.addEventListener('hashchange', () => { if (route() !== 'goal-new') ui.gnew = null; });
+window.addEventListener('hashchange', () => {
+  if (route() !== 'goal-new') ui.gnew = null;
+  if (route() !== 'add' && ui.add.editId) ui.add = { a: '0', cat: 0, note: '' };
+});
 
 /* 物理键盘输入金额（桌面调试用） */
 document.addEventListener('keydown', ev => {
