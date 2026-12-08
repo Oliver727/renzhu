@@ -355,8 +355,8 @@ function vHome() {
       <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="row-t" style="font-weight:600">${esc(cur.g.name)}</span><span class="row-s">已存 ¥${moneyS(cur.saved)} · 目标 ¥${moneyS(cur.g.cents)}</span></div>
       <span class="num" style="font-size:17px;font-weight:700;color:${col[1]}">${Math.floor(cur.pct * 100)}%</span>${ms('chevron_right', 'o', 'font-size:22px;color:#C7C7CC;margin-left:-6px')}</a>`;
   })() : `<a href="#/goal-new" class="goal-mini">
-      <span class="ico" style="width:44px;height:44px;background:var(--green-bg);color:var(--green-d)"><svg viewBox="0 0 28 28" width="24" height="24" fill="currentColor" aria-hidden="true">${IC.flag}</svg></span>
-      <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:600">设一个存钱目标</span><span class="row-s">忍住的钱会自动存进目标</span></div>${ms('chevron_right', 'o', 'font-size:22px;color:#C7C7CC')}</a>`;
+      <span class="g-ring" style="color:#98989D"><svg viewBox="0 0 50 50" width="50" height="50" aria-hidden="true"><circle cx="25" cy="25" r="21" fill="none" stroke="#E5E5EA" stroke-width="5"/></svg>${ms('add', '', 'font-size:24px')}</span>
+      <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span class="row-t" style="font-weight:600">设一个存钱目标</span><span class="row-s">忍住的钱会自动存进目标</span></div>${ms('chevron_right', 'o', 'font-size:22px;color:#C7C7CC')}</a>`;
 
   const totInt = money(tot, true), totDec = '.' + pad(Math.abs(Math.round(tot)) % 100);
   const bigSize = totInt.length > 8 ? 42 : totInt.length > 6 ? 50 : 60;
@@ -879,25 +879,60 @@ function vGoals() {
     ${rest.length ? `<div class="sec"><div class="sec-h"><span class="sec-t">其他目标</span><span class="mut2" style="font-size:13px">按顺序存</span></div><div class="card ilist" style="--inset:72px">${rest.map(row).join('')}</div></div>` : ''}
   </div>${tabbar('goals')}`;
 }
+/* 点目标的「···」：和点一条记录的详情弹窗同一种样式（底部白色面板 + 把手 + 大按钮） */
 function goalMenu(id) {
   const gs = goalState();
   const o = gs.find(x => x.g.id === id); if (!o) return;
-  const cur = gs.find(x => !x.g.done);
-  const acts = [];
-  if (!o.g.done && cur && cur.g.id !== id) acts.push(['设为当前目标', () => {
-    const i = db.goals.indexOf(o.g), j = db.goals.indexOf(cur.g);
-    db.goals.splice(i, 1); db.goals.splice(j, 0, o.g); persist(); render(true);
-  }]);
-  acts.push(['删除目标', () => {
-    if (!confirm('删除目标「' + o.g.name + '」？记过的钱不会丢。')) return;
-    db.goals = db.goals.filter(g => g.id !== id); persist(); render(true);
-  }, 'danger']);
-  sheet(o.g.name, acts);
-}
-function sheet(title, acts) {
+  const g = o.g, col = GCOLORS[g.color], cur = gs.find(x => !x.g.done);
+  const canCur = !g.done && cur && cur.g.id !== id;
   const bg = document.createElement('div');
   bg.className = 'sheet-bg';
-  bg.innerHTML = `<div class="sheet"><div class="sheet-h">${esc(title)}</div>${acts.map((a, i) => `<button data-i="${i}" class="${a[2] || ''}">${esc(a[0])}</button>`).join('')}<button class="cancel" data-i="x">取消</button></div>`;
+  bg.innerHTML = `<div class="qsheet" style="gap:18px">
+    <span class="grab"></span>
+    <div style="display:flex;align-items:center;gap:12px">
+      <span class="ico" style="width:46px;height:46px;border-radius:13px;background:${col[2]};color:${col[1]}">${ms(GICONS[g.icon][1], '', 'font-size:26px')}</span>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="row-t" style="font-size:17px;font-weight:700">${esc(g.name)}</span><span class="row-s">${g.done ? '已经存够了' : md(parseDay(g.deadline)) + '前存够'}</span></div>
+      <button class="es-x" data-q="close" aria-label="关闭">${ms('close', 'o')}</button>
+    </div>
+    <div class="es-amt"><span class="h-sub">已存 ${Math.floor(o.pct * 100)}%</span><span class="amt-big" style="color:${col[1]}"><span style="font-size:24px">¥</span><span style="font-size:48px">${moneyS(o.saved)}</span><span style="font-size:20px;color:var(--mut2);margin-left:6px">/ ¥${moneyS(g.cents)}</span></span></div>
+    ${canCur ? `<button class="es-btn" data-q="cur">${ms('flag', 'o')}设为当前目标</button>` : ''}
+    <div style="display:flex;gap:10px;${canCur ? 'margin-top:-8px' : ''}">
+      <button class="es-btn" data-q="edit">${ms('edit', 'o')}修改</button>
+      <button class="es-btn danger" data-q="del">${ms('delete', 'o')}<span>删除</span></button>
+    </div>
+  </div>`;
+  const close = () => bg.remove();
+  bg.addEventListener('click', ev => {
+    if (ev.target === bg) return close();
+    const b = ev.target.closest('[data-q]'); if (!b) return;
+    const q = b.dataset.q;
+    if (q === 'close') return close();
+    if (q === 'cur') {
+      const i = db.goals.indexOf(g), j = db.goals.indexOf(cur.g);
+      db.goals.splice(i, 1); db.goals.splice(j, 0, g); persist(); close(); render(true); return;
+    }
+    if (q === 'edit') {
+      close();
+      ui.gnew = { editId: g.id, name: g.name, amt: String(g.cents / 100), dur: 3, date: g.deadline, icon: g.icon, color: g.color };
+      go('goal-new'); return;
+    }
+    if (q === 'del') {
+      if (!b.classList.contains('arm')) { b.classList.add('arm'); b.querySelector('span:last-child').textContent = '再点一次删除'; return; }
+      db.goals = db.goals.filter(x => x.id !== id); persist(); close(); render(true);
+    }
+  });
+  document.body.appendChild(bg);
+}
+/* 确认弹窗：同一种底部白色面板，标题 + 说明 + 红色确认按钮 + 取消 */
+function sheet(title, acts, msg) {
+  const bg = document.createElement('div');
+  bg.className = 'sheet-bg';
+  bg.innerHTML = `<div class="qsheet" style="gap:10px">
+    <span class="grab"></span>
+    <div class="cf-h"><b>${esc(title)}</b>${msg ? `<span>${esc(msg)}</span>` : ''}</div>
+    ${acts.map((a, i) => `<button class="es-btn ${a[2] || ''}" data-i="${i}">${esc(a[0])}</button>`).join('')}
+    <button class="es-btn" data-i="x">取消</button>
+  </div>`;
   bg.addEventListener('click', ev => {
     const b = ev.target.closest('button');
     if (!b && ev.target !== bg) return;
@@ -921,7 +956,7 @@ function vGoalNew() {
   if (!ui.gnew) gnewInit();
   const s = ui.gnew, col = GCOLORS[s.color];
   return `<div class="page full" style="gap:18px">
-    <div class="top"><button class="icon-btn" data-a="back" aria-label="关闭">${ms('close', 'o')}</button><span class="bar-title">新目标</span><span class="spacer"></span></div>
+    <div class="top"><button class="icon-btn" data-a="back" aria-label="关闭">${ms('close', 'o')}</button><span class="bar-title">${s.editId ? '修改目标' : '新目标'}</span><span class="spacer"></span></div>
     <div class="card" style="padding:18px;display:flex;align-items:center;gap:16px" id="gprev">${gPreview()}</div>
     <div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px">
       <label class="lbl">想存钱买什么<input class="inp" id="g-name" maxlength="16" placeholder="比如：新耳机" value="${esc(s.name)}" enterkeyhint="next"></label>
@@ -937,7 +972,7 @@ function vGoalNew() {
       <span class="h-sub" style="margin-top:6px">颜色</span>
       <div class="swatches">${GCOLORS.map((c, i) => `<button class="sw" data-a="gcolor" data-i="${i}" aria-label="${c[0]}" style="background:${c[1]};${i === s.color ? `box-shadow:0 0 0 3px #fff,0 0 0 5px ${c[1]}` : ''}">${i === s.color ? ms('check') : ''}</button>`).join('')}</div>
     </div>
-    <button class="btn" data-a="gcreate" style="margin-top:auto">创建目标</button>
+    <button class="btn" data-a="gcreate" style="margin-top:auto">${s.editId ? '保存' : '创建目标'}</button>
   </div>`;
 }
 function parseAmt(s) {
@@ -948,14 +983,17 @@ function gPreview() {
   const s = ui.gnew, col = GCOLORS[s.color];
   const cents = parseAmt(s.amt);
   const dl = gDeadline(), left = daysLeft(dl);
-  const per = cents && left > 0 ? Math.ceil(cents / left / 100) : 0;
-  return `<div style="position:relative;width:92px;height:92px;flex:none">
-      <svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="40" fill="none" stroke="#E5E5EA" stroke-width="8"/><circle cx="46" cy="46" r="40" fill="none" stroke="${col[1]}" stroke-width="8" stroke-linecap="round" stroke-dasharray="6 251.3" transform="rotate(-90 46 46)"/></svg>
-      <span style="position:absolute;inset:20px;border-radius:17px;background:${col[2]};color:${col[1]};display:grid;place-items:center">${ms(GICONS[s.icon][1], '', 'font-size:28px')}</span></div>
+  const eo = s.editId ? goalState().find(x => x.g.id === s.editId) : null, saved = eo ? Math.min(eo.saved, cents || eo.saved) : 0;
+  const per = cents && left > 0 ? Math.ceil(Math.max(0, cents - saved) / left / 100) : 0;
+  /* 和目标页的大圆环、首页目标卡的小圆环同一套：轨道用目标色的浅色，中间只放图标；0% 时只有轨道 */
+  const C = 2 * Math.PI * 40, pf = cents && saved ? Math.min(1, saved / cents) : 0;
+  return `<div class="g-ring" style="width:92px;height:92px;color:${col[1]}">
+      <svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="40" fill="none" stroke="${col[2]}" stroke-width="9"/>${pf > 0 ? `<circle cx="46" cy="46" r="40" fill="none" stroke="${col[1]}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C * pf).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 46 46)"/>` : ''}</svg>
+      ${ms(GICONS[s.icon][1], '', 'font-size:34px')}</div>
     <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">
-      <span class="mut2" style="font-size:12px">预览</span>
+      <span class="mut2" style="font-size:12px">${s.editId ? '修改后' : '预览'}</span>
       <span class="row-t" style="font-size:18px;font-weight:700">${esc(s.name) || '<span class="mut2">目标名称</span>'}</span>
-      <span class="num mut" style="font-size:14px;font-weight:600">¥0 / ¥${cents ? moneyS(cents) : '—'}</span>
+      <span class="num mut" style="font-size:14px;font-weight:600">¥${moneyS(saved)} / ¥${cents ? moneyS(cents) : '—'}</span>
       <span style="display:flex;align-items:center;gap:4px;font-size:12px;color:${col[1]};font-weight:600">${ms('trending_up', '', 'font-size:15px')}${per ? `每天节省约 ¥${per.toLocaleString('en-US')}，${md(parseDay(dl))}前存够` : `${md(parseDay(dl))}前存够`}</span></div>`;
 }
 function updPreview() { const el = document.getElementById('gprev'); if (el) el.innerHTML = gPreview(); }
@@ -1030,8 +1068,9 @@ function doImport(file) {
       if (!d || !Array.isArray(d.entries) || !Array.isArray(d.goals)) throw 0;
       const ok = d.entries.every(e => e && typeof e.cents === 'number' && typeof e.ts === 'number');
       if (!ok) throw 0;
-      if (!confirm(`导入 ${d.entries.length} 条记录、${d.goals.length} 个目标，替换当前数据？`)) return;
-      db = { v: 1, entries: d.entries, goals: d.goals }; persist(); render(); toast('导入完成');
+      sheet(`导入 ${d.entries.length} 条记录、${d.goals.length} 个目标`, [['替换当前数据', () => {
+        db = { v: 1, entries: d.entries, goals: d.goals }; persist(); render(); toast('导入完成');
+      }, 'danger']], '现在的记录和目标会被替换掉。');
     } catch (e) { toast('文件格式不对'); }
   };
   r.readAsText(file);
@@ -1219,7 +1258,11 @@ const ACT = {
     if (!s.name.trim()) { document.getElementById('g-name').focus(); toast('写一下想存钱买什么'); return; }
     if (!cents) { document.getElementById('g-amt').focus(); toast('填一个目标金额'); return; }
     if (daysLeft(gDeadline()) < 1) { toast('目标日要在今天之后'); return; }
-    db.goals.push({ id: uid(), name: s.name.trim(), cents, icon: s.icon, color: s.color, deadline: gDeadline(), created: Date.now(), done: null });
+    const eg = s.editId && db.goals.find(g => g.id === s.editId);
+    if (eg) {
+      if (eg.done && cents > eg.cents) eg.done = null;   // 目标金额调高了：重新开始存
+      Object.assign(eg, { name: s.name.trim(), cents, icon: s.icon, color: s.color, deadline: gDeadline() });
+    } else db.goals.push({ id: uid(), name: s.name.trim(), cents, icon: s.icon, color: s.color, deadline: gDeadline(), created: Date.now(), done: null });
     persist(); goalState(); ui.gnew = null;
     location.replace('#/goals');
   },
@@ -1228,9 +1271,9 @@ const ACT = {
   import() { document.getElementById('imp').click(); },
   wipe() {
     if (!db.entries.length && !db.goals.length) { toast('现在没有数据'); return; }
-    if (!confirm('清空所有记录和目标？此操作无法撤销，建议先导出备份。')) return;
-    if (!confirm('真的要清空吗？')) return;
-    db = { v: 1, entries: [], goals: [] }; persist(); render();
+    sheet('清空所有记录和目标？', [['清空所有数据', () => {
+      db = { v: 1, entries: [], goals: [] }; persist(); render();
+    }, 'danger']], '清空后无法恢复，建议先导出一份备份。');
   }
 };
 /* iOS Safari 默认不触发 :active 按下样式，注册一个空的 touchstart 才会生效 */
