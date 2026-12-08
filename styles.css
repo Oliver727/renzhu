@@ -75,16 +75,18 @@ a{color:inherit;text-decoration:none}
 .chip-w{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:600;background:rgba(255,255,255,.18);border-radius:999px;padding:5px 11px}
 .big{display:flex;align-items:baseline;gap:4px;font-family:var(--num);font-weight:800;letter-spacing:-1.5px;line-height:1}
 .hero-b{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
-.spark{flex:1;max-width:190px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;height:72px}
+.spark{flex:1;max-width:190px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;height:76px}
 .sp{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;min-height:0}
-/* 和统计页同一套柱子：参照苹果图表，顶部 2px 小圆角、底部平直；0 的那天不画 */
-.sp b{position:relative;width:100%;height:52px;flex:none;display:flex;justify-content:center;align-items:flex-end}
-.sp i{display:block;width:10px;border-radius:2px 2px 0 0;background:rgba(255,255,255,.45)}
+/* 参照「活动」App 的小时柱：全圆角胶囊，没存的那天是一个小圆点；高度用平方根，小额也看得见 */
+.sp b{position:relative;width:100%;height:56px;flex:none;display:flex;justify-content:center;align-items:flex-end}
+.sp i{display:block;width:8px;border-radius:4px;background:rgba(255,255,255,.42)}
+.sp i.z{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.28);margin-bottom:1px}
 .sp.on i{background:#fff}
-.spark.grow i{animation:spUp .55s cubic-bezier(.3,1.15,.5,1) both;animation-delay:calc(.15s + var(--i) * 35ms)}
-@keyframes spUp{from{clip-path:inset(100% 0 0 0 round 2px 2px 0 0)}to{clip-path:inset(0 0 0 0 round 2px 2px 0 0)}}
+.sp.on i.z{background:rgba(255,255,255,.7)}
+.spark.grow i:not(.z){animation:spUp .6s cubic-bezier(.3,1.2,.5,1) both;animation-delay:calc(.15s + var(--i) * 40ms)}
+@keyframes spUp{from{clip-path:inset(100% 0 0 0 round 4px)}to{clip-path:inset(0 0 0 0 round 4px)}}
 @media (prefers-reduced-motion:reduce){.spark.grow i{animation:none}}
-.sp span{font-size:10px;line-height:13px;color:rgba(255,255,255,.6)}
+.sp span{font-size:10px;line-height:13px;color:rgba(255,255,255,.55)}
 .sp.on span{color:#fff;font-weight:700}
 
 /* goal mini */

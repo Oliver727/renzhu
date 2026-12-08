@@ -365,7 +365,7 @@ function vHome() {
       <div class="big"><span style="font-size:26px;opacity:.85;margin-right:2px">¥</span><span id="hero-int" data-to="${tot}" style="font-size:${bigSize}px">${money(ui.homeShown == null ? tot : ui.homeShown, true)}</span><span style="font-size:26px;opacity:.85">${totDec}</span></div>
       <div class="hero-b">
         <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;color:rgba(255,255,255,.75)">本周</span><span class="num" style="font-weight:700;font-size:20px">+¥${moneyS(thisW)}</span><span style="font-size:12px;color:rgba(255,255,255,.8);display:inline-flex;align-items:center;gap:2px">${cmp}</span></div>
-        <div class="spark${ui.homeShown == null ? ' grow' : ''}" aria-label="近 7 天">${days.map((v, i) => `<div class="sp${i === 6 ? ' on' : ''}"><b>${v ? `<i style="height:${Math.max(3, Math.round(v / max * 50))}px;--i:${i}"></i>` : ''}</b><span>${dl[i]}</span></div>`).join('')}</div>
+        <div class="spark${ui.homeShown == null ? ' grow' : ''}" aria-label="近 7 天">${days.map((v, i) => `<div class="sp${i === 6 ? ' on' : ''}"><b>${v ? `<i style="height:${Math.max(8, Math.round(Math.sqrt(v / max) * 56))}px;--i:${i}"></i>` : '<i class="z"></i>'}</b><span>${dl[i]}</span></div>`).join('')}</div>
       </div>
     </div></a>
     ${goalCard}
@@ -508,8 +508,9 @@ function showSavedPig(e, doneGoal, cur) {
           <linearGradient id="pigG" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#22B47D"/><stop offset="1" stop-color="#0E9163"/></linearGradient>
           <linearGradient id="shineG" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
         <circle cx="159.5" cy="98" r="12" fill="#fff"/>
-        ${T.replace('<text ', '<text fill="url(#pigG)" ')}
+        ${T.replace('<text ', '<text fill="#14A270" ')}
         <g clip-path="url(#pigClip)">
+          <rect x="0" y="0" width="240" height="240" fill="url(#pigG)"/>
           <g class="pg-rise"><g class="pg-wave"><path d="${AIR}" fill="#DDF1E7"/></g></g>
           <rect class="pg-shine" x="0" y="-20" width="70" height="280" fill="url(#shineG)"/>
         </g>
