@@ -478,6 +478,10 @@ function svRun(el, cents, numAt, arcAt, dur = 550, inout = false) {
   const arc = el.querySelector('.sv-arc');
   if (arc) setTimeout(() => { arc.style.opacity = 1; arc.style.strokeDashoffset = arc.dataset.to; }, reduce ? 0 : arcAt);
 }
+// 小猪轮廓：Material Symbols Rounded「savings」（FILL 1 · wght 500）的矢量路径，不再用图标字体（iPhone 的 SVG 文字不认连字）
+const PIG_D = 'M228.57-114.02q-24.62 0-46.09-16.24-21.46-16.23-28.44-39.65-25-85.52-41.3-147.62-16.3-62.1-26.01-109.21-9.7-47.1-13.71-83.42Q69-546.49 69-580q0-94.39 65.77-160.3 65.77-65.92 160.23-65.92h205.96q27.71-36 70.02-58 42.31-22 92.85-22 28.34 0 47.16 19.22 18.81 19.21 18.81 46.52 0 6.42-1.5 12.71-1.5 6.3-3.5 11.73-3.76 10.04-7.02 20.38-3.26 10.35-5.26 22.75l86.7 86.69h57.71q14.43 0 24.25 9.96 9.82 9.95 9.82 24.35v230.11q0 11.68-6.34 20.75-6.33 9.07-17.53 12.31l-91.45 29.82-52.64 176.16q-6.67 21.98-24.68 35.36-18 13.38-41.21 13.38H546.22q-26.83 0-46.65-17.51-19.81-17.5-21.72-42.49v-20h-77.13v20q-1.92 24.99-21.66 42.49-19.74 17.51-46.47 17.51H228.57ZM671.01-526q12.82-12.7 12.82-31.37t-12.79-31.37q-12.79-12.69-31.37-12.69-18.58 0-31.4 12.69-12.81 12.7-12.81 31.37T608.24-526q12.79 12.7 31.37 12.7 18.59 0 31.4-12.7Zm-184.23-85.15q14.06 0 23.52-9.51 9.46-9.52 9.46-23.49 0-13.98-9.46-23.36-9.46-9.38-23.52-9.38H344.85q-14.06 0-23.4 9.56-9.34 9.56-9.34 23.53t9.46 23.31q9.46 9.34 23.52 9.34h141.69Z';
+// 存钱罐里的"空气"：平滑的波浪线以上部分，从下往上退出去
+const AIR = (() => { let d = 'M-240 0'; for (let x = -240; x < 560; x += 120) d += ` C${x + 21.6} -9.6 ${x + 38.4} -9.6 ${x + 60} 0 C${x + 81.6} 9.6 ${x + 98.4} 9.6 ${x + 120} 0`; return d + ' V-400 H-240 Z'; })();
 // 装满那一刻从小猪身上散开的小图标（原版配色和形状）
 const BITS = [[-172,152,'star','#FFC83D',28,-12],[-150,192,'dot','#12A06F',10,0],[-143,138,'confetti','#7653D9',0,25],
   [-125,168,'favorite','#E4577F',22,-10],[-110,142,'diamond','#2F80D1',0,45],[-70,146,'auto_awesome','#12A06F',24,0],
@@ -499,7 +503,19 @@ function showSavedPig(e, doneGoal, cur) {
   el.className = 'saved pig';
   el.innerHTML = `<div class="pg-in" role="dialog" aria-label="已存进存钱罐 ¥${moneyS(e.cents)}">
     <div class="pg-stage" aria-hidden="true">${bitsHtml()}
-    <div class="pg-pig"><span class="pg-glyph ms">savings</span><span class="pg-glyph pg-shine ms">savings</span></div>
+    <div class="pg-pig">
+      <svg width="200" height="200" viewBox="0 0 240 240">
+        <defs><clipPath id="pigClip"><path transform="translate(0 238) scale(.25)" d="${PIG_D}"/></clipPath>
+          <linearGradient id="pigG" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#22B47D"/><stop offset="1" stop-color="#0E9163"/></linearGradient>
+          <linearGradient id="shineG" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+        <circle cx="160" cy="98.7" r="12" fill="#fff"/>
+        <path transform="translate(0 238) scale(.25)" d="${PIG_D}" fill="url(#pigG)"/>
+        <g clip-path="url(#pigClip)">
+          <g class="pg-rise"><g class="pg-wave"><path d="${AIR}" fill="#DDF1E7"/></g></g>
+          <rect class="pg-shine" x="0" y="-20" width="70" height="280" fill="url(#shineG)"/>
+        </g>
+      </svg>
+    </div>
 </div>
     <div class="pg-amt num">+¥<span id="sv-n">0</span></div>
     <div class="pg-txt"><b>存进存钱罐了</b><span>没花在${c.name}上${e.note ? ' · ' + esc(e.note) : ''}</span></div>
@@ -948,26 +964,35 @@ function updPreview() { const el = document.getElementById('gprev'); if (el) el.
 function vMe() {
   const gs = goalState();
   const first = db.entries.length ? new Date(Math.min(...db.entries.map(e => e.ts))) : null;
+  const days = first ? Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(first).setHours(0, 0, 0, 0)) / 864e5) + 1 : 0;
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const item = (a, icon, bg, fg, t, s, extra) => `<button class="row" data-a="${a}"><span class="ico" style="background:${bg};color:${fg}">${ms(icon)}</span><div class="row-m"><span class="row-t">${t}</span>${s ? `<span class="row-s">${s}</span>` : ''}</div>${extra || ms('chevron_right', 'o', 'font-size:22px;color:#9CA3AF')}</button>`;
+  // 参照 iOS「设置」：实心彩色小方块图标 + 白色符号，右侧灰色数值 + 箭头
+  const item = (a, icon, bg, t, val) => `<button class="irow" data-a="${a}"><span class="sico" style="background:${bg}">${ms(icon)}</span><span class="irow-t">${t}</span>${val ? `<span class="irow-v num">${val}</span>` : ''}${ms('chevron_right', 'o', 'font-size:22px;color:#C4C7CC;margin-left:-4px')}</button>`;
   return `<div class="page">
     <div class="top"><span class="h-title">我的</span></div>
-    <div class="stat4">
-      <div><span class="h-sub">累计节省</span><b>¥${moneyS(total())}</b></div>
-      <div><span class="h-sub">记录次数</span><b>${db.entries.length}</b></div>
-      <div><span class="h-sub">达成目标</span><b>${gs.filter(o => o.g.done).length}</b></div>
-      <div><span class="h-sub">开始于</span><b style="font-size:18px">${first ? first.getFullYear() + '/' + (first.getMonth() + 1) + '/' + first.getDate() : '—'}</b></div>
+    <div class="card me-card">
+      <div class="me-head">
+        <img src="icons/icon-192.png" alt="" width="60" height="60">
+        <div style="display:flex;flex-direction:column;gap:2px;min-width:0"><b>忍住</b><span>${first ? `${first.getFullYear()} 年 ${first.getMonth() + 1} 月 ${first.getDate()} 日开始 · 第 ${days} 天` : '记下第一笔，从今天开始'}</span></div>
+      </div>
+      <div class="me-stats">
+        <div><span>累计节省</span><b class="num" style="color:var(--green-d)">¥${moneyS(total())}</b></div>
+        <div><span>忍住次数</span><b class="num">${db.entries.length}<small>次</small></b></div>
+        <div><span>达成目标</span><b class="num">${gs.filter(o => o.g.done).length}<small>个</small></b></div>
+      </div>
     </div>
-    ${standalone ? '' : `<div class="card" style="padding:16px;display:flex;gap:12px;align-items:flex-start">
-      <span class="ico" style="width:36px;height:36px;border-radius:11px;background:#EAF1FB;color:#3B6FB6">${ms('ios_share', '', 'font-size:20px')}</span>
-      <div style="display:flex;flex-direction:column;gap:4px;font-size:13px;color:#374151;line-height:1.5"><b style="font-size:15px;color:#111827">添加到主屏幕</b>在 Safari 里点底部的「分享」按钮，选「添加到主屏幕」，以后就能像 App 一样全屏打开，没网也能用。</div></div>`}
-    <div class="card menu" style="padding:0">
-      ${item('nav-history', 'history', '#F1F2F4', '#374151', '全部记录', db.entries.length + ' 条')}
-      ${item('export', 'download', '#E7F6EF', '#0F8A5F', '导出备份', '存成一个文件，换手机时用')}
-      ${item('import', 'upload', '#EAF1FB', '#3B6FB6', '导入备份', '会替换当前所有数据')}
-      ${item('wipe', 'delete', '#FDECEC', '#DC2626', '<span style="color:#DC2626">清空所有数据</span>', '')}
+    ${standalone ? '' : `<div class="sec"><div class="card ilist"><div class="irow" style="align-items:flex-start;cursor:default">
+      <span class="sico" style="background:#007AFF">${ms('ios_share')}</span>
+      <div style="display:flex;flex-direction:column;gap:3px;min-width:0"><span class="irow-t" style="font-weight:600">添加到主屏幕</span><span style="font-size:14px;line-height:1.45;color:var(--mut)">在 Safari 里点「分享」，选「添加到主屏幕」。之后能像 App 一样全屏打开，没网也能用。</span></div></div></div></div>`}
+    <div class="sec">
+      <div class="card ilist" style="--inset:58px">
+        ${item('nav-history', 'history', '#8E8E93', '全部记录', db.entries.length + ' 条')}
+        ${item('export', 'download', '#34C759', '导出备份')}
+        ${item('import', 'upload', '#007AFF', '导入备份')}
+      </div>
+      <p class="sec-foot">数据只保存在这台手机上，不会上传。建议偶尔导出一份备份；导入会替换当前所有数据。</p>
     </div>
-    <div style="text-align:center;font-size:12px;color:#9CA3AF;line-height:1.7">数据只保存在这台手机上，不会上传。<br>建议偶尔导出一份备份。</div>
+    <div class="sec"><div class="card ilist"><button class="irow irow-danger" data-a="wipe">清空所有数据</button></div></div>
     <input type="file" id="imp" accept="application/json,.json" hidden>
   </div>${tabbar('me')}`;
 }
