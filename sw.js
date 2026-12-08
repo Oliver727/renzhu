@@ -1,5 +1,5 @@
 /* 忍住 · Service Worker：本地文件预缓存，字体首次联网后缓存，之后完全离线可用 */
-const VERSION = 'renzhu-v9';
+const VERSION = 'renzhu-v10';
 const CORE = [
   './',
   './index.html',
@@ -44,7 +44,7 @@ self.addEventListener('fetch', e => {
 
   // 页面导航：离线时回退到缓存的首页
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(res => {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
       const copy = res.clone();
       caches.open(VERSION).then(c => c.put('./index.html', copy));
       return res;
