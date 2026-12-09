@@ -659,18 +659,18 @@ function showSpent(e, m0) {
 }
 function showSaved(e, doneGoal, cur, isEdit) {
   if (!isEdit) return showSavedPig(e, doneGoal, cur);
-  const c = catOf(e.cat);
-  const goalHtml = svGoalHtml(e, doneGoal, cur);
+  const c = catOf(e.cat), sp = isSpend(e);
+  const goalHtml = sp ? '' : svGoalHtml(e, doneGoal, cur);
   const el = document.createElement('div');
   el.className = 'saved';
-  el.innerHTML = `<div class="sv-sheet" role="dialog" aria-label="已存进存钱罐 ¥${moneyS(e.cents)}">
+  el.innerHTML = `<div class="sv-sheet" role="dialog" aria-label="${sp ? '已保存花费' : '已存进存钱罐'} ¥${moneyS(e.cents)}">
     <span class="grab"></span>
     <svg class="sv-check" viewBox="0 0 80 80" width="80" height="80" aria-hidden="true">
-      <circle class="sv-dot" cx="40" cy="40" r="38" fill="#12A06F"/>
+      <circle class="sv-dot" cx="40" cy="40" r="38" fill="${sp ? '#FF3B30' : '#12A06F'}"/>
       <path class="sv-tick" d="M24 41.5l10.5 10.5L57 29.5" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
-    <div class="sv-amt num">+¥<span id="sv-n">0</span></div>
-    <div class="sv-txt"><b>${isEdit ? '已保存修改' : '已存进存钱罐'}</b><span>没花在${c.name}上${e.note ? ' · ' + esc(e.note) : ''}</span></div>
+    <div class="sv-amt num"${sp ? ' style="color:#E0281E"' : ''}>${sp ? '−' : '+'}¥<span id="sv-n">0</span></div>
+    <div class="sv-txt"><b>${isEdit ? '已保存修改' : '已存进存钱罐'}</b><span>${sp ? '花在' : '没花在'}${c.name}上${e.note ? ' · ' + esc(e.note) : ''}</span></div>
     ${goalHtml}
     <button class="sv-done" data-a="saved-done">完成</button>
     ${isEdit ? '' : `<div class="sv-more">
@@ -1464,7 +1464,6 @@ const ACT = {
       e.cents = cents; e.cat = catId; e.note = note.trim().slice(0, 40);
       if (spend) e.type = 'spend'; else delete e.type;
       persist(); goalState();
-      if (spend) { location.replace('#/' + ret); return; }
       lastSaved = { id: e.id, edit: true, ret };
       showSaved(e, null, null, true);
       return;

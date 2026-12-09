@@ -1,5 +1,5 @@
 /* 忍住 · Service Worker：本地文件预缓存，字体首次联网后缓存，之后完全离线可用 */
-const VERSION = 'renzhu-v21';
+const VERSION = 'renzhu-v22';
 const CORE = [
   './',
   './index.html',
