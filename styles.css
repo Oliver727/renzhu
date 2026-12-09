@@ -161,7 +161,8 @@ a{color:inherit;text-decoration:none}
 @keyframes blink{50%{opacity:0}}
 .cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));row-gap:14px}
 .cat{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
-.cat .ico{width:50px;height:50px;border-radius:14px;transition:background .15s,color .15s}
+.cat .ico{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;background:var(--bg);color:var(--c);transition:background .15s,color .15s}
+.cat.on .ico{background:var(--c);color:#fff}
 .cat .ms{font-size:24px}
 .cat.on{color:var(--ink);font-weight:700}
 .field{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:0 14px;height:50px}
@@ -208,7 +209,7 @@ a{color:inherit;text-decoration:none}
 .pg-stage{position:relative;width:200px;height:200px;flex:none}
 .pg-bit{position:absolute;left:100px;top:118px;width:0;height:0;z-index:0;animation:pgBurst .7s cubic-bezier(.2,.8,.3,1) both}
 .pg-bit>*{position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:block}
-@keyframes pgBurst{0%{transform:rotate(var(--a)) translateX(34px) rotate(calc(-1 * var(--a))) scale(0);opacity:0}15%{opacity:1}55%{transform:rotate(var(--a)) translateX(calc(var(--r) + 14px)) rotate(calc(-1 * var(--a))) rotate(var(--rot)) scale(1.15);opacity:1}100%{transform:rotate(var(--a)) translateX(var(--r)) rotate(calc(-1 * var(--a))) rotate(var(--rot)) scale(1);opacity:1}}
+@keyframes pgBurst{0%{transform:translate(var(--p0)) rotate(var(--rot)) scale(0);opacity:0}15%{opacity:1}55%{transform:translate(var(--p1)) rotate(var(--rot)) scale(1.15);opacity:1}100%{transform:translate(var(--p2)) rotate(var(--rot)) scale(1);opacity:1}}
 .pg-pig{position:relative;z-index:1;width:200px;height:200px;flex:none;transform-origin:50% 92%;animation:pgPop .5s cubic-bezier(.3,1.4,.5,1) both,pgSquash .45s cubic-bezier(.3,1.6,.5,1) 1.15s}
 .pg-pig svg{display:block;overflow:visible}
 .pg-rise{animation:pgRise .95s cubic-bezier(.45,0,.25,1) .2s both}
@@ -234,7 +235,7 @@ a{color:inherit;text-decoration:none}
 @keyframes svOut{to{opacity:0}}
 @keyframes svDown{to{transform:translateY(100%)}}
 @keyframes pgSquash{30%{transform:scale(1.06,.93)}65%{transform:scale(.98,1.02)}}
-@media (prefers-reduced-motion:reduce){.saved.pig,.pg-pig,.pg-amt,.pg-txt,.pg-btns,.saved.pig .sv-goal{animation:none}.pg-rise{animation:none;transform:translateY(-18px)}.pg-shine{display:none}.pg-bit{animation:none;transform:rotate(var(--a)) translateX(var(--r)) rotate(calc(-1 * var(--a))) rotate(var(--rot))}}
+@media (prefers-reduced-motion:reduce){.saved.pig,.pg-pig,.pg-amt,.pg-txt,.pg-btns,.saved.pig .sv-goal{animation:none}.pg-rise{animation:none;transform:translateY(-18px)}.pg-shine{display:none}.pg-bit{animation:none;transform:translate(var(--p2)) rotate(var(--rot))}}
 @keyframes svPop{from{transform:scale(0)}}
 @keyframes svTick{to{stroke-dashoffset:0}}
 @keyframes svIn{from{opacity:0;transform:translateY(8px)}}
@@ -403,3 +404,13 @@ body.m-spend{--green:#FF3B30;--green-d:#E0281E;--green-bg:#FFECEB}
 .mode-btn{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;color:#30D158;background:#1D1D1F;transition:transform .15s}
 .mode-btn:active{transform:scale(.92)}
 .m-spend .mode-btn{color:#FF453A}
+
+/* 花费分类：一页两行 8 个，左右滑动翻页（像主屏幕） */
+.cats-sp{display:flex;flex-direction:column;gap:10px}
+.cat-pages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.cat-pages::-webkit-scrollbar{display:none}
+.cat-pages > .cats{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+.cat-dots{display:flex;justify-content:center;gap:7px}
+.cat-dots i{width:6px;height:6px;border-radius:50%;background:#D1D1D6;transition:background .2s}
+.cat-dots i.on{background:#8E8E93}
+

@@ -10,13 +10,33 @@ const CATS = [
   { id: 'snack',   name: '零食', icon: 'cookie',         c: '#30B0C7', bg: '#E6F6F8', amt: 15, verb: '想买零食' },
   { id: 'shop',    name: '网购', icon: 'shopping_bag',   c: '#AF52DE', bg: '#F5EAFB', amt: 99, verb: '想网购' },
   { id: 'game',    name: '游戏', icon: 'sports_esports', c: '#5856D6', bg: '#EBEBFA', amt: 30, verb: '想充游戏' },
-  { id: 'other',   name: '其他', icon: 'more_horiz',     c: '#8E8E93', bg: '#F2F2F7', amt: 20, verb: '想花钱' }
+  { id: 'other',   name: '其他', icon: 'more_horiz',     c: '#8E8E93', bg: '#F2F2F7', amt: 20, verb: '想花钱' },
+  /* 以下只在花费账本里出现 */
+  { id: 'food',    name: '餐饮', icon: 'rice_bowl',         c: '#FF6B2C', bg: '#FFEDE4', amt: 40, sp: 1 },
+  { id: 'grocery', name: '买菜', icon: 'grocery',           c: '#34C759', bg: '#E6F8EB', amt: 50, sp: 1 },
+  { id: 'daily',   name: '日用', icon: 'household_supplies', c: '#00A3BF', bg: '#E0F5F8', amt: 30, sp: 1 },
+  { id: 'transit', name: '交通', icon: 'directions_subway', c: '#0A84FF', bg: '#E0EFFF', amt: 5,  sp: 1 },
+  { id: 'med',     name: '医疗', icon: 'medication',        c: '#FF3B30', bg: '#FFE8E6', amt: 50, sp: 1 },
+  { id: 'cloth',   name: '服饰', icon: 'apparel',           c: '#BF5AF2', bg: '#F6EAFD', amt: 150, sp: 1 },
+  { id: 'beauty',  name: '美妆', icon: 'face_retouching_natural', c: '#FF375F', bg: '#FFE6EC', amt: 100, sp: 1 },
+  { id: 'bills',   name: '缴费', icon: 'receipt_long',      c: '#5E5CE6', bg: '#ECECFC', amt: 100, sp: 1 },
+  { id: 'rent',    name: '住房', icon: 'home',              c: '#A2845E', bg: '#F4EFE8', amt: 1500, sp: 1 },
+  { id: 'digital', name: '数码', icon: 'smartphone',        c: '#3A3A3C', bg: '#EDEDF0', amt: 300, sp: 1 },
+  { id: 'fun',     name: '娱乐', icon: 'local_activity',    c: '#FF9F0A', bg: '#FFF3E0', amt: 60, sp: 1 },
+  { id: 'sport',   name: '运动', icon: 'directions_run',    c: '#30D158', bg: '#E5F9EA', amt: 50, sp: 1 },
+  { id: 'travel',  name: '旅行', icon: 'flight',            c: '#00C7BE', bg: '#E0F7F5', amt: 500, sp: 1 },
+  { id: 'study',   name: '学习', icon: 'menu_book',         c: '#32ADE6', bg: '#E3F4FB', amt: 50, sp: 1 },
+  { id: 'pet',     name: '宠物', icon: 'pets',              c: '#C69C6D', bg: '#F7F0E8', amt: 50, sp: 1 },
+  { id: 'gift',    name: '人情', icon: 'redeem',            c: '#FF2D55', bg: '#FFE6EB', amt: 200, sp: 1 }
 ];
+/* 花费账本的分类：常用的排前面，每页 8 个（两行），左右滑动翻页 */
+const SPEND_ORDER = ['takeout', 'food', 'grocery', 'snack', 'tea', 'coffee', 'shop', 'daily',
+  'taxi', 'transit', 'med', 'cloth', 'beauty', 'bills', 'rent', 'digital',
+  'fun', 'game', 'sport', 'travel', 'study', 'pet', 'gift', 'other'];
 const QUICK = ['takeout', 'tea', 'coffee', 'shop'];
 const GICONS = [['旅行','flight'],['数码','smartphone'],['耳机','headphones'],['学习','school'],['礼物','redeem'],['应急','shield'],['家','home'],['出行','directions_car'],['游戏','sports_esports'],['其他','star']];
 const GTPL = [['一次旅行', 0, 0, '机票、住宿、路上的吃喝'], ['新耳机', 2, 3, '想要很久的那一副'], ['新手机', 1, 2, '换掉用了好几年的旧手机'], ['应急金', 5, 1, '给自己留一笔安心钱']];
 const GCOLORS = [['蓝','#2F80D1','#E8F2FC','#F2F7FD'],['绿','#12A06F','#E7F6EF','#F0FAF5'],['橙','#F2700F','#FFF0E6','#FFF7F1'],['紫','#7653D9','#F3EEFD','#F8F5FE'],['粉','#D8436E','#FCE8EE','#FDF3F6'],['金','#C98A00','#FDF4D9','#FEF9EB']];
-const NOTE_CHIPS = ['自己带了饭', '冷静期过了', '走路回家', '喝白开水', '用旧的也挺好'];
 const DURS = [['1 个月', 1], ['3 个月', 3], ['半年', 6]];
 const WD = ['日', '一', '二', '三', '四', '五', '六'];
 const DAY = 864e5;
@@ -98,7 +118,7 @@ const IC = {
   local_fire_department: '<path d="M14 2.8c.7 3.9 6.9 6.9 6.9 13.3A6.9 6.9 0 0 1 14 23.2a6.9 6.9 0 0 1-6.9-7c0-3 1.4-5.1 3.3-6.6.1 2.2 1 3.6 2.5 4-.6-3.8.1-7.7 1.1-10.8z"/>'
 };
 const ms = (name, cls, style) => `<span class="ms${cls ? ' ' + cls : ''}"${style ? ` style="${style}"` : ''}>${name}</span>`;
-const catOf = id => CATS.find(c => c.id === id) || CATS[CATS.length - 1];
+const catOf = id => CATS.find(c => c.id === id) || CATS.find(c => c.id === 'other');
 const md = d => (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
 const mdShort = d => (d.getMonth() + 1) + '/' + d.getDate();
 const parseDay = s => { const p = s.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
@@ -429,22 +449,26 @@ function vAdd() {
       <div class="amt-big" id="amt"><span style="font-size:26px;color:#6E6E73">¥</span><span id="amt-v" style="font-size:56px">${s.a}</span><span class="caret"></span></div></div>
     <div class="card" style="padding:16px 8px 12px;display:flex;flex-direction:column;gap:12px">
       <span style="font-size:14px;font-weight:700;padding-left:10px">${sp ? '花在' : '原本想花在'}</span>
-      <div class="cats" id="cats">${catsHtml()}</div>
+      <div class="${sp ? 'cats-sp' : 'cats'}" id="cats">${catsHtml()}</div>
     </div>
     <div style="display:flex;flex-direction:column;gap:10px">
       <label class="field">${ms('edit', 'o', 'font-size:20px;color:#98989D')}<input id="note" maxlength="40" placeholder="写一句（可不填）" value="${esc(s.note)}" enterkeyhint="done"></label>
-      ${sp ? '' : `<div class="chips" id="chips">${chipsHtml()}</div>`}
     </div>
     <div class="keys" style="margin-top:auto">${['1','2','3','4','5','6','7','8','9','.','0','del'].map(k => `<button class="key${k === '.' || k === 'del' ? ' plain' : ''}" data-a="key" data-k="${k}" aria-label="${k === 'del' ? '删除' : k}">${k === 'del' ? ms('backspace', 'o') : k}</button>`).join('')}</div>
     <button class="btn" data-a="save" id="save">${s.editId ? ms('check') + '保存修改' : sp ? ms('check') + '记下这笔' : ms('savings') + '存进存钱罐'}</button>
   </div>`;
 }
 function addSp() { return ui.add.editId ? ui.add.t === 'spend' : SP(); }
-function catsHtml() {
-  return CATS.map((c, i) => { const on = i === ui.add.cat; return `<button class="cat${on ? ' on' : ''}" data-a="cat" data-i="${i}"><span class="ico" style="background:${on ? c.c : c.bg};color:${on ? '#fff' : c.c}">${ms(c.icon)}</span>${c.name}</button>`; }).join('');
+function catBtn(c) {
+  const i = CATS.indexOf(c), on = i === ui.add.cat;
+  return `<button class="cat${on ? ' on' : ''}" data-a="cat" data-i="${i}" style="--c:${c.c};--bg:${c.bg}"><span class="ico">${ms(c.icon)}</span>${c.name}</button>`;
 }
-function chipsHtml() {
-  return NOTE_CHIPS.map(t => `<button class="chip${ui.add.note === t ? ' on' : ''}" data-a="chip" data-t="${esc(t)}">${esc(t)}</button>`).join('');
+function catsHtml() {
+  if (!addSp()) return CATS.filter(c => !c.sp).map(catBtn).join('');
+  const all = SPEND_ORDER.map(catOf), pages = [];
+  for (let i = 0; i < all.length; i += 8) pages.push(all.slice(i, i + 8));
+  return `<div class="cat-pages" id="cat-pages">${pages.map(p => `<div class="cats">${p.map(catBtn).join('')}</div>`).join('')}</div>
+    <div class="cat-dots" aria-hidden="true">${pages.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>`;
 }
 function pressKey(k) {
   let a = ui.add.a;
@@ -535,7 +559,9 @@ function bitsHtml(list = BITS) {
       : k === 'puff' ? `<span style="width:${sz}px;height:${sz}px;border-radius:50%;background:${c}"></span>`
       : k === 'dash' ? `<span style="width:4px;height:14px;border-radius:2px;background:${c}"></span>`
       : `<span class="ms" style="font-size:${sz}px;color:${c}">${k}</span>`;
-    return `<span class="pg-bit" style="--a:${a}deg;--r:${Math.round(r * .85)}px;--rot:${rot}deg;animation-delay:${(1.12 + i * 0.02).toFixed(3)}s">${inner}</span>`;
+    // 位置在这里算好：每一帧都是同样的 translate() rotate() scale()，iOS 不会把它当矩阵插值而转圈
+    const rad = a * Math.PI / 180, R = Math.round(r * .85), at = d => `${(Math.cos(rad) * d).toFixed(1)}px,${(Math.sin(rad) * d).toFixed(1)}px`;
+    return `<span class="pg-bit" style="--p0:${at(34)};--p1:${at(R + 14)};--p2:${at(R)};--rot:${rot}deg;animation-delay:${(1.12 + i * 0.02).toFixed(3)}s">${inner}</span>`;
   }).join('');
 }
 // 第一次存入：原版小猪被装满（只播一次）
@@ -559,7 +585,7 @@ function showSavedPig(e, doneGoal, cur) {
       </svg>
     </div>
 </div>
-    <div class="pg-amt num">+¥<span id="sv-n">0</span></div>
+    <div class="pg-amt num" style="color:#0F8A5F">+¥<span id="sv-n">0</span></div>
     <div class="pg-txt"><b>存进存钱罐了</b><span>没花在${c.name}上${e.note ? ' · ' + esc(e.note) : ''}</span></div>
     ${svGoalHtml(e, doneGoal, cur)}
     <div class="pg-btns">
@@ -1009,7 +1035,7 @@ function insight() {
     const [k, b] = Object.entries(m).sort((x, y) => y[1].n - x[1].n || y[1].c - x[1].c)[0];
     const [wd, cat] = k.split('|');
     const c = catOf(cat);
-    title = `周${WD[wd]}最容易${c.verb}`;
+    title = SP() ? `周${WD[wd]}最常花在${c.name}` : `周${WD[wd]}最容易${c.verb}`;
     text = SP() ? `已经花了 ${b.n} 次，平均每次 <b class="num">¥${moneyS(Math.round(b.c / b.n))}</b>。` : `已经出现 ${b.n} 次。提前准备一下，每次能节省约 <b class="num">¥${moneyS(Math.round(b.c / b.n))}</b>。`;
   }
   return `<div class="card st-hl">
@@ -1367,6 +1393,17 @@ function statsGestures() {
   box.addEventListener('pointercancel', () => { if (st) clearTimeout(st.hold); if (st && st.mode === 'scrub') end(false); st = null; });
 }
 const AFTER = {
+  add() {
+    const n = document.getElementById('note');
+    n.addEventListener('input', () => { ui.add.note = n.value; });
+    const pg = document.getElementById('cat-pages'); if (!pg) return;
+    const dots = [...document.querySelectorAll('.cat-dots i')];
+    const page = Math.max(0, [...pg.children].findIndex(p => p.querySelector('.cat.on')));
+    const sync = k => dots.forEach((d, i) => d.classList.toggle('on', i === k));
+    pg.addEventListener('scroll', () => sync(Math.round(pg.scrollLeft / (pg.clientWidth || 1))), { passive: true });
+    sync(page);
+    if (page) requestAnimationFrame(() => { pg.scrollLeft = page * pg.clientWidth; });
+  },
   home() {
     const n = document.getElementById('hero-int'); if (!n) return;
     const to = +n.dataset.to, from = ui.homeShown == null ? to : ui.homeShown;
@@ -1385,10 +1422,6 @@ const AFTER = {
     const n = document.getElementById('st-num');
     if (n) { const to = +n.dataset.to, from = ui.stats.shown == null ? to : ui.stats.shown; rollNum(n, from, to, 450); ui.stats.shown = to; }
     statsGestures();
-  },
-  add() {
-    const n = document.getElementById('note');
-    n.addEventListener('input', () => { ui.add.note = n.value; const ch = document.getElementById('chips'); if (ch) ch.innerHTML = chipsHtml(); });
   },
   'goal-new'() {
     const nm = document.getElementById('g-name'), am = document.getElementById('g-amt'), dt = document.getElementById('g-date');
@@ -1411,11 +1444,13 @@ function back(fallback) { if (history.length > 1) history.back(); else go(fallba
 const ACT = {
   back() { back(); },
   quick(d) { quickSheet(d.cat); },
-  cat(d) { ui.add.cat = +d.i; document.getElementById('cats').innerHTML = catsHtml(); },
-  chip(d) { ui.add.note = ui.add.note === d.t ? '' : d.t; document.getElementById('note').value = ui.add.note; document.getElementById('chips').innerHTML = chipsHtml(); },
+  cat(d) {
+    ui.add.cat = +d.i;
+    document.querySelectorAll('#cats .cat').forEach(b => b.classList.toggle('on', +b.dataset.i === ui.add.cat));
+  },
   key(d) { pressKey(d.k); },
   budget(d) { budgetSheet(d && d.c ? +d.c : 0); },
-  mode() { MODE = SP() ? 'save' : 'spend'; localStorage.setItem('renzhu.mode', MODE); ui.homeShown = null; render(true); },
+  mode() { MODE = SP() ? 'save' : 'spend'; if (CATS[ui.add.cat] && CATS[ui.add.cat].sp) ui.add.cat = 0; localStorage.setItem('renzhu.mode', MODE); ui.homeShown = null; render(true); },
   save() {
     const cents = parseAmt(ui.add.a);
     if (!cents) { const a = document.getElementById('amt'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); return; }
@@ -1522,6 +1557,15 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('hashchange', () => {
   if (route() !== 'goal-new') ui.gnew = null;
   if (route() !== 'add' && ui.add.editId) ui.add = { a: '0', cat: 0, note: '' };
+});
+
+/* 输入框里按键盘的「完成 / 下一项」：iOS 默认没反应，这里手动收起键盘或跳到下一格 */
+document.addEventListener('keydown', ev => {
+  const t = ev.target;
+  if (ev.key !== 'Enter' || ev.isComposing || t.tagName !== 'INPUT') return;
+  ev.preventDefault();
+  if (t.id === 'g-name') { const n = document.getElementById('g-amt'); if (n) { n.focus(); return; } }
+  t.blur();
 });
 
 /* 物理键盘输入金额（桌面调试用） */
