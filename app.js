@@ -1242,30 +1242,48 @@ function gPreview() {
 function updPreview() { const el = document.getElementById('gprev'); if (el) el.innerHTML = gPreview(); }
 
 /* ---------- 我的 / 记录 ---------- */
+/* 「我的」顶部卡片：账本名 + 第几天 → 大号累计金额 → 最近 14 天每天的金额条 → 三个等宽小格子 */
+function meCard(sp, gs) {
+  const list = sp ? mine() : saves(), sum = list.reduce((t, e) => t + e.cents, 0);
+  const first = list.length ? new Date(Math.min(...list.map(e => e.ts))) : null;
+  const today = sod(new Date()).getTime();
+  const days = first ? Math.round((today - sod(first).getTime()) / 864e5) + 1 : 0;
+  const vals = Array.from({ length: 14 }, (_, i) => {
+    const d0 = today - (13 - i) * 864e5, d1 = d0 + 864e5;   // 按自然日算（夏令时差 1 小时也落在同一天）
+    return list.reduce((t, e) => t + (e.ts >= d0 && e.ts < d1 ? e.cents : 0), 0);
+  });
+  const top = Math.max(...vals), active = vals.filter(Boolean).length;
+  const bars = vals.map((v, i) => `<i class="${v ? '' : 'z'}${i === 13 ? ' t' : ''}"${v ? ` style="height:${Math.max(12, Math.round(v / top * 100))}%"` : ''}></i>`).join('');
+  const tile = (t, v, u, extra = '') => `<div class="me-tile"${extra}><span>${t}</span><b class="num">${v}${u ? `<small>${u}</small>` : ''}</b></div>`;
+  const b = db.budget, left = b ? b - monthSpent() : 0;
+  const tiles = sp
+    ? tile('花费次数', list.length, '笔') + tile('本月花费', '¥' + moneyS(monthSpent()), '')
+      + (b ? tile(left >= 0 ? '预算剩余' : '超出预算', '¥' + moneyS(Math.abs(left)), '', left < 0 ? ' style="--tc:#E0281E"' : '')
+           : `<button class="me-tile" data-a="budget"><span>每月预算</span><b style="font-size:16px;font-weight:600">去设置</b></button>`)
+    : tile('忍住次数', list.length, '次') + tile('平均每次', '¥' + moneyS(list.length ? Math.round(sum / list.length) : 0), '')
+      + tile('达成目标', gs.filter(o => o.g.done).length, '个');
+  return `<div class="card me-card">
+      <div class="me-top">
+        <span class="me-ico">${ms('savings')}</span>
+        <div class="me-tt"><b>账本</b><span>${first ? `第 ${days} 天 · ${first.getMonth() + 1} 月 ${first.getDate()} 日开始` : '记下第一笔，从今天开始'}</span></div>
+      </div>
+      <div class="me-hero">
+        <span>${sp ? '累计花费' : '累计节省'}</span>
+        <b class="num${sum ? '' : ' zero'}"><small>¥</small>${money(sum, true)}<small>.${pad(sum % 100)}</small></b>
+      </div>
+      <div class="me-spark" role="img" aria-label="${active ? `最近 14 天有 ${active} 天有记录` : '最近 14 天没有记录'}">${bars}</div>
+      <div class="me-spark-x"><span>14 天前</span><span>${active ? `${active} 天有记录` : ''}</span><span>今天</span></div>
+      <div class="me-tiles">${tiles}</div>
+    </div>`;
+}
 function vMe() {
   const gs = goalState(), sp = SP();
-  const first = db.entries.length ? new Date(Math.min(...db.entries.map(e => e.ts))) : null;
-  const days = first ? Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(first).setHours(0, 0, 0, 0)) / 864e5) + 1 : 0;
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   // 参照 iOS「设置」：实心彩色小方块图标 + 白色符号，右侧灰色数值 + 箭头
   const item = (a, icon, bg, t, val) => `<button class="irow" data-a="${a}"><span class="sico" style="background:${bg}">${ms(icon)}</span><span class="irow-t">${t}</span>${val ? `<span class="irow-v num">${val}</span>` : ''}${ms('chevron_right', 'o', 'font-size:22px;color:#C7C7CC;margin-left:-4px')}</button>`;
   return `<div class="page">
     <div class="top"><span class="h-title">我的</span></div>
-    <div class="card me-card">
-      <div class="me-head">
-        <span class="me-cap">${sp ? '累计使用' : '已经坚持'}</span>
-        <b class="num">${days}<small>天</small></b>
-        <span class="me-sub">${first ? `从 ${first.getFullYear()} 年 ${first.getMonth() + 1} 月 ${first.getDate()} 日开始` : '记下第一笔，从今天开始'}</span>
-      </div>
-      <div class="me-stats">
-        ${sp ? `<div><span>累计花费</span><b class="num" style="color:var(--green-d)">¥${moneyS(mine().reduce((t, e) => t + e.cents, 0))}</b></div>
-        <div><span>花费次数</span><b class="num">${mine().length}<small>次</small></b></div>
-        <div><span>本月花费</span><b class="num">¥${moneyS(monthSpent())}</b></div>`
-        : `<div><span>累计节省</span><b class="num" style="color:var(--green-d)">¥${moneyS(total())}</b></div>
-        <div><span>忍住次数</span><b class="num">${saves().length}<small>次</small></b></div>
-        <div><span>达成目标</span><b class="num">${gs.filter(o => o.g.done).length}<small>个</small></b></div>`}
-      </div>
-    </div>
+    ${meCard(sp, gs)}
     ${standalone ? '' : `<div class="sec"><div class="card ilist"><div class="irow" style="align-items:flex-start;cursor:default">
       <span class="sico" style="background:#007AFF">${ms('ios_share')}</span>
       <div style="display:flex;flex-direction:column;gap:3px;min-width:0"><span class="irow-t" style="font-weight:600">添加到主屏幕</span><span style="font-size:14px;line-height:1.45;color:var(--mut)">在 Safari 里点「分享」，选「添加到主屏幕」。之后能像 App 一样全屏打开，没网也能用。</span></div></div></div></div>`}
