@@ -72,6 +72,7 @@ const IC = {
   check_circle: '<path d="M14 2.5a11.5 11.5 0 1 1 0 23 11.5 11.5 0 0 1 0-23zM8.5 14.3l1.8-1.8 2.8 2.8 5.6-5.6 1.8 1.8-7.4 7.4z" fill-rule="evenodd"/>',
   home: '<path d="M14 3.4c.52 0 1.02.19 1.4.52l8.3 7.2c.5.43.8 1.06.8 1.72V22a2.6 2.6 0 0 1-2.6 2.6H17.2v-5.9a1.7 1.7 0 0 0-1.7-1.7h-3a1.7 1.7 0 0 0-1.7 1.7v5.9H6.1A2.6 2.6 0 0 1 3.5 22v-9.16c0-.66.29-1.29.8-1.72l8.3-7.2c.38-.33.88-.52 1.4-.52z"/>',
   bar_chart: '<rect x="3.6" y="15" width="5.4" height="10" rx="1.7"/><rect x="11.3" y="9.2" width="5.4" height="15.8" rx="1.7"/><rect x="19" y="3.6" width="5.4" height="21.4" rx="1.7"/>',
+  budget: '<path d="M12.7 3.3v11.9h11.9A11.9 11.9 0 1 1 12.7 3.3z"/><path d="M15.3 2.4A10.6 10.6 0 0 1 25.6 12.7H15.3z"/>',
   flag: '<rect x="4.6" y="3.2" width="2.5" height="21.8" rx="1.25"/><path d="M8.4 5.1c2.6-1.4 5-1.3 7.4 0s4.6 1.4 7.2.2c.5-.23 1 .13 1 .66v9.3c0 .3-.17.57-.44.7-2.7 1.3-5.1 1.25-7.6-.05s-4.7-1.35-7.56.1V5.1z"/>',
   person: '<path d="M14 2.5a11.5 11.5 0 1 1 0 23 11.5 11.5 0 0 1 0-23zm0 4.3a4.3 4.3 0 1 0 0 8.6 4.3 4.3 0 0 0 0-8.6zm0 10.4c-3.6 0-6.6 1.7-8 4.2a11.4 11.4 0 0 0 16 0c-1.4-2.5-4.4-4.2-8-4.2z" fill-rule="evenodd"/>',
   savings: '<path d="M4 15.4a9 7.2 0 1 0 18 0a9 7.2 0 1 0-18 0zM16.6 13a1.15 1.15 0 1 0 2.3 0 1.15 1.15 0 1 0-2.3 0z" fill-rule="evenodd"/><path d="M7.3 10.3L6.8 5.6l4.4 2.6z"/><rect x="20.6" y="12.8" width="4" height="4.4" rx="1.5"/><rect x="7.4" y="19.8" width="3.2" height="4.8" rx="1.3"/><rect x="15.4" y="19.8" width="3.2" height="4.8" rx="1.3"/><circle cx="13" cy="4.6" r="2.3"/>',
@@ -125,11 +126,21 @@ function toast(t) {
 }
 
 /* ---------- 统计 ---------- */
-const total = () => db.entries.reduce((s, e) => s + e.cents, 0);
-const sumRange = (a, b) => db.entries.reduce((s, e) => (e.ts >= a && e.ts < b ? s + e.cents : s), 0);
-const inRange = (a, b) => db.entries.filter(e => e.ts >= a && e.ts < b);
+/* 「花了」的记录只做记账：不算进累计节省、连续天数、目标和统计 */
+const isSpend = e => e.type === 'spend';
+const saves = () => db.entries.filter(e => !isSpend(e));
+const total = () => saves().reduce((s, e) => s + e.cents, 0);
+/* 两个账本：忍住（存下的钱）和花费（花掉的钱），右上角按钮切换。
+   首页、统计、全部记录只看当前账本；连续天数、目标、「我的」始终只算忍住。 */
+let MODE = localStorage.getItem('renzhu.mode') === 'spend' ? 'spend' : 'save';
+const SP = () => MODE === 'spend';
+const mine = () => db.entries.filter(e => isSpend(e) === SP());
+const sumRange = (a, b) => mine().reduce((s, e) => (e.ts >= a && e.ts < b ? s + e.cents : s), 0);
+const inRange = (a, b) => mine().filter(e => e.ts >= a && e.ts < b);
+/* 每月预算（花费账本）：本月已花多少 */
+const monthSpent = () => { const n = new Date(), s = +new Date(n.getFullYear(), n.getMonth(), 1); return db.entries.reduce((t, e) => (isSpend(e) && e.ts >= s ? t + e.cents : t), 0); };
 function streak() {
-  const days = new Set(db.entries.map(e => dkey(new Date(e.ts))));
+  const days = new Set(saves().map(e => dkey(new Date(e.ts))));
   let d = sod(new Date());
   if (!days.has(dkey(d))) d = addDays(d, -1);
   let n = 0;
@@ -166,7 +177,7 @@ function goalState() {
   return out;
 }
 function milestones(o) {
-  const es = db.entries.slice().sort((a, b) => a.ts - b.ts);
+  const es = saves().sort((a, b) => a.ts - b.ts);
   const ps = [0.25, 0.5, 0.75, 1], res = [null, null, null, null];
   let cum = 0, k = 0;
   for (const e of es) {
@@ -303,6 +314,7 @@ function render(keepScroll) {
   const r = route();
   const v = VIEWS[r] || VIEWS.home;
   const y = window.scrollY;
+  document.body.classList.toggle('m-spend', SP());
   app.innerHTML = v();
   if (r !== lastRoute) {
     // 苹果式转场：标签之间瞬间切换；二级页从右边推入；记一笔从底部弹出；返回时轻淡入
@@ -320,32 +332,51 @@ window.addEventListener('hashchange', () => render());
 
 /* 标签栏图标：苹果式实心图标，选中与否只靠颜色区分 */
 function tabbar(on) {
-  const t = (r, name) => `<a href="#/${r}" class="tab${on === r ? ' on' : ''}"><svg viewBox="0 0 28 28" aria-hidden="true">${IC[{ home: 'home', stats: 'bar_chart', goals: 'flag', me: 'person' }[r]]}</svg>${name}</a>`;
-  return `<nav class="tabbar">${t('home', '首页')}${t('stats', '统计')}<a href="#/add" class="tab-add" aria-label="记一笔">${ms('add')}</a>${t('goals', '目标')}${t('me', '我的')}</nav>`;
+  const t = (r, name) => `<a href="#/${r}" class="tab${on === r ? ' on' : ''}"><svg viewBox="0 0 28 28" aria-hidden="true">${IC[{ home: 'home', stats: 'bar_chart', goals: SP() ? 'budget' : 'flag', me: 'person' }[r]]}</svg>${name}</a>`;
+  return `<nav class="tabbar">${t('home', '首页')}${t('stats', '统计')}<a href="#/add" class="tab-add" aria-label="记一笔">${ms('add')}</a>${t('goals', SP() ? '预算' : '目标')}${t('me', '我的')}</nav>`;
 }
 
 /* ---------- 首页 ---------- */
 function vHome() {
   const now = new Date(), h = now.getHours();
   const greet = h < 5 ? '夜深了' : h < 11 ? '早上好' : h < 13 ? '中午好' : h < 18 ? '下午好' : '晚上好';
-  const tot = total();
+  const sp = SP();
+  const tot = mine().reduce((n, e) => n + e.cents, 0);
   const ws = weekStart(now);
   const thisW = sumRange(+ws, +addDays(ws, 7));
   const lastW = sumRange(+addDays(ws, -7), +ws);
   const sod = new Date(now).setHours(0, 0, 0, 0);
-  const todayE = db.entries.filter(e => e.ts >= sod), todayS = todayE.reduce((n, e) => n + e.cents, 0);
+  const todayE = mine().filter(e => e.ts >= sod), todayS = todayE.reduce((n, e) => n + e.cents, 0);
   const dw = thisW - lastW;
   /* 一句话说明：只挑最有意义的那一件事，不重复大数字 */
-  const line = todayE.length ? `今天忍住了 ${todayE.length} 次，省下 <b>¥${moneyS(todayS)}</b>`
+  const line = sp ? (todayE.length ? `今天花了 ${todayE.length} 笔，共 <b>¥${moneyS(todayS)}</b>`
+    : thisW ? `本周已花 <b>¥${moneyS(thisW)}</b>，今天还没记`
+    : tot ? '这周还没记，花了钱就记一笔' : '花了钱，就记一笔')
+    : todayE.length ? `今天忍住了 ${todayE.length} 次，省下 <b>¥${moneyS(todayS)}</b>`
     : thisW ? `本周已省 <b>¥${moneyS(thisW)}</b>，今天还没记`
     : tot ? '这周还没记，忍住一次就点下面' : '忍住一次，就记一笔';
   const cmpLine = thisW && lastW ? `${ms(dw >= 0 ? 'arrow_upward' : 'arrow_downward', '', 'font-size:14px')}本周比上周${dw >= 0 ? '多' : '少'} ¥${moneyS(Math.abs(dw))}` : '';
-  const st = streak();
+  const st = sp ? 0 : streak();
   const gs = goalState();
   const cur = gs.find(o => !o.g.done);
-  const recent = db.entries.slice().sort((a, b) => b.ts - a.ts).slice(0, 3);
+  const recent = mine().sort((a, b) => b.ts - a.ts).slice(0, 3);
 
-  const goalCard = cur ? (() => {
+  const budgetCard = (() => {
+    const b = db.budget;
+    if (!b) return `<button class="goal-mini" data-a="budget">
+      <span class="g-ring" style="color:#98989D"><svg viewBox="0 0 50 50" width="50" height="50" aria-hidden="true"><circle cx="25" cy="25" r="21" fill="none" stroke="#E5E5EA" stroke-width="5"/></svg>${ms('add', '', 'font-size:24px')}</span>
+      <div style="flex:1;display:flex;flex-direction:column;gap:2px;text-align:left"><span class="row-t" style="font-weight:600">设一个每月预算</span><span class="row-s">花费超过预算时会提醒你</span></div>${ms('chevron_right', 'o', 'font-size:22px;color:#C7C7CC')}</button>`;
+    const m = monthSpent(), pct = m / b, over = m > b;
+    const col = over ? '#FF3B30' : pct >= 0.8 ? '#FF9500' : '#12A06F', bg = over ? '#FFECEB' : pct >= 0.8 ? '#FFF4E5' : '#E7F6EF';
+    const R = 21, C = 2 * Math.PI * R, pf = Math.min(1, pct);
+    return `<a href="#/goals" class="goal-mini">
+      <span class="g-ring" style="color:${col}">
+        <svg viewBox="0 0 50 50" width="50" height="50"><circle cx="25" cy="25" r="${R}" fill="none" stroke="${bg}" stroke-width="5"/>${pf > 0 ? `<circle cx="25" cy="25" r="${R}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C * pf).toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 25 25)"/>` : ''}</svg>
+        <span class="num" style="font-size:19px;font-weight:800;line-height:1">¥</span></span>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left"><span class="row-t" style="font-weight:600">${new Date().getMonth() + 1} 月预算</span><span class="row-s">${over ? `已花 ¥${moneyS(m)} · 超出 ¥${moneyS(m - b)}` : `已花 ¥${moneyS(m)} · 预算 ¥${moneyS(b)}`}</span></div>
+      <span class="num" style="font-size:17px;font-weight:700;color:${col}">${Math.floor(pct * 100)}%</span>${ms('chevron_right', 'o', 'font-size:22px;color:#C7C7CC;margin-left:-6px')}</a>`;
+  })();
+  const goalCard = sp ? budgetCard : cur ? (() => {
     const col = GCOLORS[cur.g.color];
     const R = 21, C = 2 * Math.PI * R, pf = Math.min(1, cur.pct);
     return `<a href="#/goals" class="goal-mini">
@@ -362,21 +393,22 @@ function vHome() {
   const bigSize = totInt.length > 8 ? 42 : totInt.length > 6 ? 50 : 60;
   return `<div class="page">
     <div class="top home-top"><div style="display:flex;flex-direction:column;gap:2px"><span class="h-date">${now.getMonth() + 1}月${now.getDate()}日 星期${WD[now.getDay()]}</span><span class="h-title">${greet}</span></div>
+      <button class="mode-btn" data-a="mode" aria-label="${sp ? '当前是花费账本，切换到忍住' : '当前是忍住账本，切换到花费'}">${ms('savings', '', 'font-size:24px')}</button>
 </div>
     <a href="#/stats" class="hero-wrap" aria-label="查看统计"><div class="hero">
-      <div class="hero-h"><span class="hero-l">${ms('savings', '', 'font-size:20px')}累计节省</span>${st ? `<span class="chip-w">${ms('local_fire_department', '', 'font-size:14px')}连续 ${st} 天</span>` : ''}</div>
+      <div class="hero-h"><span class="hero-l">${ms('savings', '', 'font-size:20px')}${sp ? '累计花费' : '累计节省'}</span>${`<span class="chip-w"${st ? '' : ' style="visibility:hidden" aria-hidden="true"'}>${ms('local_fire_department', '', 'font-size:14px')}连续 ${st || 1} 天</span>`}</div>
       <div class="big"><span class="big-c">¥</span><span id="hero-int" data-to="${tot}" style="font-size:${bigSize}px">${money(ui.homeShown == null ? tot : ui.homeShown, true)}</span><span class="big-d">${totDec}</span></div>
       <div class="hero-b"><span>${line}</span>${cmpLine ? `<span class="hero-cmp">${cmpLine}</span>` : ''}</div>
     </div></a>
     ${goalCard}
     <div class="sec">
-      <div class="sec-h"><span class="sec-t">刚刚忍住了？</span></div>
-      <div class="quick">${quickCats().map(id => { const c = catOf(id); return `<button class="tile" data-a="quick" data-cat="${id}" aria-label="忍住了${c.name}" style="background:${c.bg};--c:${c.c}">
+      <div class="sec-h"><span class="sec-t">${sp ? '没忍住？' : '刚刚忍住了？'}</span></div>
+      <div class="quick">${quickCats().map(id => { const c = catOf(id); return `<button class="tile" data-a="quick" data-cat="${id}" aria-label="${sp ? '花在' : '忍住了'}${c.name}" style="background:${c.bg};--c:${c.c}">
         ${ms(c.icon, '', 'font-size:26px')}<span class="tile-n">${c.name}</span></button>`; }).join('')}</div>
     </div>
     <div class="sec">
-      <div class="sec-h"><span class="sec-t">最近</span>${db.entries.length ? `<a href="#/history" class="link">全部${ms('chevron_right', '', 'font-size:20px')}</a>` : ''}</div>
-      ${recent.length ? `<div class="card list grp">${recent.map(rowEntry).join('')}</div>` : `<div class="card empty-st">${ms('savings', '', 'font-size:30px')}<b>还没有记录</b><span>下次忍住没买，点上面的卡片记一笔</span></div>`}
+      <div class="sec-h"><span class="sec-t">最近</span>${recent.length ? `<a href="#/history" class="link">全部${ms('chevron_right', '', 'font-size:20px')}</a>` : ''}</div>
+      ${recent.length ? `<div class="card list grp">${recent.slice(0, 3).map(rowEntry).join('')}</div>` : `<div class="card empty-st">${ms('savings', '', 'font-size:30px')}<b>还没有记录</b><span>${sp ? '花了钱，点上面的卡片记一笔' : '下次忍住没买，点上面的卡片记一笔'}</span></div>`}
     </div>
   </div>${tabbar('home')}`;
 }
@@ -385,28 +417,29 @@ function rowEntry(e) {
   return `<div class="swp"><div class="swp-in"><button class="row" data-a="entry" data-id="${e.id}">
     <span class="ico" style="background:${c.bg};color:${c.c}">${ms(c.icon, '', 'font-size:22px')}</span>
     <div class="row-m"><span class="row-t">${esc(e.note || c.name)}</span><span class="row-s">${e.note ? c.name + ' · ' : ''}${relTime(e.ts)}</span></div>
-    <span class="amt-g">+¥${money(e.cents)}</span></button></div></div>`;
+    ${isSpend(e) ? `<span class="amt-s">−¥${money(e.cents)}</span>` : `<span class="amt-g">+¥${money(e.cents)}</span>`}</button></div></div>`;
 }
 
 /* ---------- 记一笔 ---------- */
 function vAdd() {
-  const s = ui.add;
+  const s = ui.add, sp = addSp();
   return `<div class="page full" style="gap:18px">
-    <div class="top"><button class="icon-btn" data-a="back" aria-label="关闭">${ms('close', 'o')}</button><span class="bar-title">${s.editId ? '修改记录' : '记一笔'}</span><span class="spacer"></span></div>
-    <div class="amt-box"><span class="h-sub">这次忍住，省下</span>
+    <div class="top"><button class="icon-btn" data-a="back" aria-label="关闭">${ms('close', 'o')}</button><span class="bar-title">${s.editId ? '修改记录' : sp ? '记一笔花费' : '记一笔'}</span><span class="spacer"></span></div>
+    <div class="amt-box"><span class="h-sub">${sp ? '这次花了' : '这次忍住，省下'}</span>
       <div class="amt-big" id="amt"><span style="font-size:26px;color:#6E6E73">¥</span><span id="amt-v" style="font-size:56px">${s.a}</span><span class="caret"></span></div></div>
     <div class="card" style="padding:16px 8px 12px;display:flex;flex-direction:column;gap:12px">
-      <span style="font-size:14px;font-weight:700;padding-left:10px">原本想花在</span>
+      <span style="font-size:14px;font-weight:700;padding-left:10px">${sp ? '花在' : '原本想花在'}</span>
       <div class="cats" id="cats">${catsHtml()}</div>
     </div>
     <div style="display:flex;flex-direction:column;gap:10px">
       <label class="field">${ms('edit', 'o', 'font-size:20px;color:#98989D')}<input id="note" maxlength="40" placeholder="写一句（可不填）" value="${esc(s.note)}" enterkeyhint="done"></label>
-      <div class="chips" id="chips">${chipsHtml()}</div>
+      ${sp ? '' : `<div class="chips" id="chips">${chipsHtml()}</div>`}
     </div>
     <div class="keys" style="margin-top:auto">${['1','2','3','4','5','6','7','8','9','.','0','del'].map(k => `<button class="key${k === '.' || k === 'del' ? ' plain' : ''}" data-a="key" data-k="${k}" aria-label="${k === 'del' ? '删除' : k}">${k === 'del' ? ms('backspace', 'o') : k}</button>`).join('')}</div>
-    <button class="btn" data-a="save" id="save">${s.editId ? ms('check') + '保存修改' : ms('savings') + '存进存钱罐'}</button>
+    <button class="btn" data-a="save" id="save">${s.editId ? ms('check') + '保存修改' : sp ? ms('check') + '记下这笔' : ms('savings') + '存进存钱罐'}</button>
   </div>`;
 }
+function addSp() { return ui.add.editId ? ui.add.t === 'spend' : SP(); }
 function catsHtml() {
   return CATS.map((c, i) => { const on = i === ui.add.cat; return `<button class="cat${on ? ' on' : ''}" data-a="cat" data-i="${i}"><span class="ico" style="background:${on ? c.c : c.bg};color:${on ? '#fff' : c.c}">${ms(c.icon)}</span>${c.name}</button>`; }).join('');
 }
@@ -487,11 +520,20 @@ const BITS = [[-172,152,'star','#FFC83D',28,-12],[-150,192,'dot','#12A06F',10,0]
   [-125,168,'favorite','#E4577F',22,-10],[-110,142,'diamond','#2F80D1',0,45],[-70,146,'auto_awesome','#12A06F',24,0],
   [-52,178,'confetti','#FFC83D',0,-30],[-34,150,'eco','#2BC48A',24,20],[-14,178,'dot','#E4577F',8,0],
   [6,150,'diamond','#FFC83D',0,45],[16,182,'confetti','#2F80D1',0,60],[-190,180,'auto_awesome','#FFC83D',18,0],[160,150,'dot','#7653D9',9,0]];
-function bitsHtml() {
-  return BITS.map(([a, r, k, c, sz, rot], i) => {
+/* 花费时从小猪头上冒出来的「怒气」：漫画里的生气符号、冒的热气、发火的短线 */
+const ANGER_D = 'M9 3.5v2.2a3.3 3.3 0 0 1-3.3 3.3H3.5M15 3.5v2.2a3.3 3.3 0 0 0 3.3 3.3h2.2M9 20.5v-2.2a3.3 3.3 0 0 0-3.3-3.3H3.5M15 20.5v-2.2a3.3 3.3 0 0 1 3.3-3.3h2.2';
+const ANGER = [[-150,150,'anger','#FF3B30',40,-12],[-118,172,'puff','#FFB3AD',16,0],[-96,150,'dash','#FF3B30',0,-50],
+  [-78,176,'anger','#FF453A',34,14],[-60,150,'puff','#FFC9C4',12,0],[-42,172,'dash','#FF9500',0,-20],
+  [-24,150,'anger','#FF3B30',30,-6],[-172,182,'dash','#FF9500',0,70],[-134,196,'puff','#FFC9C4',11,0],
+  [-8,182,'puff','#FFB3AD',14,0],[-104,196,'anger','#FF9500',26,20],[12,156,'dash','#FF3B30',0,10],[-190,160,'puff','#FFB3AD',10,0]];
+function bitsHtml(list = BITS) {
+  return list.map(([a, r, k, c, sz, rot], i) => {
     const inner = k === 'dot' ? `<span style="width:${sz}px;height:${sz}px;border-radius:50%;background:${c}"></span>`
       : k === 'confetti' ? `<span style="width:6px;height:16px;border-radius:3px;background:${c}"></span>`
       : k === 'diamond' ? `<span style="width:11px;height:11px;border-radius:3px;background:${c}"></span>`
+      : k === 'anger' ? `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" style="display:block"><path d="${ANGER_D}"/></svg>`
+      : k === 'puff' ? `<span style="width:${sz}px;height:${sz}px;border-radius:50%;background:${c}"></span>`
+      : k === 'dash' ? `<span style="width:4px;height:14px;border-radius:2px;background:${c}"></span>`
       : `<span class="ms" style="font-size:${sz}px;color:${c}">${k}</span>`;
     return `<span class="pg-bit" style="--a:${a}deg;--r:${Math.round(r * .85)}px;--rot:${rot}deg;animation-delay:${(1.12 + i * 0.02).toFixed(3)}s">${inner}</span>`;
   }).join('');
@@ -520,6 +562,63 @@ function showSavedPig(e, doneGoal, cur) {
     <div class="pg-amt num">+¥<span id="sv-n">0</span></div>
     <div class="pg-txt"><b>存进存钱罐了</b><span>没花在${c.name}上${e.note ? ' · ' + esc(e.note) : ''}</span></div>
     ${svGoalHtml(e, doneGoal, cur)}
+    <div class="pg-btns">
+      <button class="sv-done" data-a="saved-done">完成</button>
+      <div class="sv-more">
+        <button data-a="saved-undo">${ms('undo', 'o', 'font-size:18px')}撤销这笔</button>
+        <button data-a="saved-edit">${ms('edit', 'o', 'font-size:18px')}修改</button>
+      </div>
+    </div>
+  </div>`;
+  document.body.appendChild(el);
+  svRun(el, e.cents, 350, 1450, 800, true);
+  if (navigator.vibrate) setTimeout(() => navigator.vibrate(15), 1150);
+}
+/* 记一笔花费：和存钱同一套动作，换成红色存钱罐——
+   红色从下往上涨满（越涨越气）→ 小猪一顿 → 头上冒出怒气符号、热气和发火的短线（约 1.5 秒，只播一次） */
+function spendAdd(cents, cat, note) {
+  const m0 = monthSpent();
+  const e = { id: uid(), cents, cat, note: (note || '').trim().slice(0, 40), ts: Date.now(), type: 'spend' };
+  db.entries.push(e); persist();
+  lastSaved = { id: e.id, from: route() };
+  showSpent(e, m0);
+}
+function showSpent(e, m0) {
+  const c = catOf(e.cat), b = db.budget, m1 = m0 + e.cents;
+  let row = '';
+  if (b) {
+    const p0 = Math.min(1, m0 / b), p1 = Math.min(1, m1 / b), over = m1 > b;
+    const col = over ? '#FF3B30' : m1 / b >= 0.8 ? '#FF9500' : '#12A06F', tr = over ? '#FFECEB' : m1 / b >= 0.8 ? '#FFF4E5' : '#E7F6EF';
+    const R = 19, C = 2 * Math.PI * R;
+    row = `<a href="#/goals" class="sv-goal" data-a="saved-done">
+      <span class="g-ring" style="color:${col};width:46px;height:46px">
+        <svg viewBox="0 0 46 46" width="46" height="46"><circle cx="23" cy="23" r="${R}" fill="none" stroke="${tr}" stroke-width="5"/>
+          <circle class="sv-arc" cx="23" cy="23" r="${R}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" transform="rotate(-90 23 23)"
+            stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - p0)).toFixed(2)}" data-to="${(C * (1 - p1)).toFixed(2)}" style="${p0 === 0 ? 'opacity:0' : ''}"/></svg>
+        <span class="num" style="font-size:17px;font-weight:800;line-height:1">¥</span></span>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="row-t" style="font-weight:600">${new Date().getMonth() + 1} 月预算</span>
+        <span class="row-s">${over ? `已花 ¥${moneyS(m1)} · 超出 ¥${moneyS(m1 - b)}` : `已花 ¥${moneyS(m1)} · 还剩 ¥${moneyS(b - m1)}`}</span></div>
+      <b class="num" style="font-size:17px;color:${col}">${Math.floor(m1 / b * 100)}%</b></a>`;
+  }
+  const el = document.createElement('div');
+  el.className = 'saved pig spend';
+  el.innerHTML = `<div class="pg-in" role="dialog" aria-label="记下花费 ¥${moneyS(e.cents)}">
+    <div class="pg-stage" aria-hidden="true">${bitsHtml(ANGER)}
+    <div class="pg-pig">
+      <svg width="200" height="200" viewBox="0 0 240 240">
+        <defs><clipPath id="pigClipS"><path transform="translate(0 238) scale(.25)" d="${PIG_D}"/></clipPath>
+          <linearGradient id="pigR" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FF5A4F"/><stop offset="1" stop-color="#E0281E"/></linearGradient></defs>
+        <circle cx="160" cy="98.7" r="12" fill="#fff"/>
+        <path transform="translate(0 238) scale(.25)" d="${PIG_D}" fill="url(#pigR)"/>
+        <g clip-path="url(#pigClipS)">
+          <g class="pg-rise"><g class="pg-wave"><path d="${AIR}" fill="#FFE3E1"/></g></g>
+        </g>
+      </svg>
+    </div>
+</div>
+    <div class="pg-amt num" style="color:#E0281E">−¥<span id="sv-n">0</span></div>
+    <div class="pg-txt"><b>记下这笔花费</b><span>花在${c.name}上${e.note ? ' · ' + esc(e.note) : ''}</span></div>
+    ${row}
     <div class="pg-btns">
       <button class="sv-done" data-a="saved-done">完成</button>
       <div class="sv-more">
@@ -569,10 +668,10 @@ function entrySheet(e) {
     <span class="grab"></span>
     <div style="display:flex;align-items:center;gap:12px">
       <span class="ico" style="width:46px;height:46px;border-radius:13px;background:${c.bg};color:${c.c}">${ms(c.icon, '', 'font-size:26px')}</span>
-      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="row-t" style="font-size:17px;font-weight:700">${esc(e.note || '没花在' + c.name + '上')}</span><span class="row-s">${c.name} · ${when}</span></div>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="row-t" style="font-size:17px;font-weight:700">${esc(e.note || (isSpend(e) ? '花在' : '没花在') + c.name + '上')}</span><span class="row-s">${c.name} · ${when}</span></div>
       <button class="es-x" data-q="close" aria-label="关闭">${ms('close', 'o')}</button>
     </div>
-    <div class="es-amt"><span class="h-sub">这次节省</span><span class="amt-big" style="color:var(--green-d)"><span style="font-size:24px">+¥</span><span style="font-size:48px">${money(e.cents)}</span></span></div>
+    <div class="es-amt"><span class="h-sub">${isSpend(e) ? '这次花了' : '这次节省'}</span><span class="amt-big" style="color:${isSpend(e) ? '#E0281E' : '#0F8A5F'}"><span style="font-size:24px">${isSpend(e) ? '−¥' : '+¥'}</span><span style="font-size:48px">${money(e.cents)}</span></span></div>
     <div style="display:flex;gap:10px">
       <button class="es-btn" data-q="edit">${ms('edit', 'o')}修改</button>
       <button class="es-btn danger" data-q="del">${ms('delete', 'o')}<span>删除</span></button>
@@ -595,7 +694,7 @@ function entrySheet(e) {
 
 /* ---------- 点快捷卡片：选金额并存入 ---------- */
 function quickSheet(id) {
-  const c = catOf(id);
+  const c = catOf(id), sp = SP();
   let a = '0';
   const bg = document.createElement('div');
   bg.className = 'sheet-bg';
@@ -603,12 +702,12 @@ function quickSheet(id) {
     <span class="grab"></span>
     <div style="display:flex;align-items:center;gap:12px">
       <span class="ico" style="width:46px;height:46px;border-radius:13px;background:${c.bg};color:${c.c}">${ms(c.icon, '', 'font-size:26px')}</span>
-      <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:17px;font-weight:700">忍住了${c.name}</span><span class="row-s">这次省下多少？</span></div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:17px;font-weight:700">${sp ? '花在' + c.name : '忍住了' + c.name}</span><span class="row-s">${sp ? '这次花了多少？' : '这次省下多少？'}</span></div>
       <button class="es-x" data-q="cancel" aria-label="关闭">${ms('close', 'o')}</button>
     </div>
     <div class="amt-big" style="justify-content:center;padding:6px 0 2px"><span style="font-size:26px;color:#6E6E73">¥</span><span id="qs-v" style="font-size:56px">0</span><span class="caret"></span></div>
     <div class="keys">${['1','2','3','4','5','6','7','8','9','.','0','del'].map(k => `<button class="key${k === '.' || k === 'del' ? ' plain' : ''}" data-q="key" data-k="${k}" aria-label="${k === 'del' ? '删除' : k}">${k === 'del' ? ms('backspace', 'o') : k}</button>`).join('')}</div>
-    <button class="btn" data-q="save" id="qs-save" disabled>${ms('savings')}存进存钱罐</button>
+    <button class="btn" data-q="save" id="qs-save" disabled>${sp ? ms('check') + '记下这笔' : ms('savings') + '存进存钱罐'}</button>
   </div>`;
   const close = () => bg.remove();
   const v = bg.querySelector('#qs-v'), sv = bg.querySelector('#qs-save');
@@ -630,10 +729,125 @@ function quickSheet(id) {
     if (q === 'save') {
       const cents = parseAmt(a);
       if (!cents) return;
-      close(); addEntry(cents, id, '');
+      close(); sp ? spendAdd(cents, id, '') : addEntry(cents, id, '');
     }
   });
   document.body.appendChild(bg);
+}
+
+/* 预算图标：和底部「预算」标签同一个饼图 */
+const yenIco = n => `<span class="num" style="font-size:${n}px;font-weight:800;line-height:1">¥</span>`;
+const budIco = n => `<svg viewBox="0 0 28 28" width="${n}" height="${n}" fill="currentColor" aria-hidden="true">${IC.budget}</svg>`;
+function budgetSheet(preset) {
+  let a = preset ? String(preset / 100) : db.budget ? String(db.budget / 100) : '0', armed = false;
+  const bg = document.createElement('div');
+  bg.className = 'sheet-bg';
+  bg.innerHTML = `<div class="qsheet">
+    <span class="grab"></span>
+    <div style="display:flex;align-items:center;gap:12px">
+      <span class="ico" style="width:46px;height:46px;border-radius:13px;background:#FFECEB;color:#FF3B30">${yenIco(24)}</span>
+      <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:17px;font-weight:700">每月预算</span><span class="row-s">每月 1 日重新计算，超过时会提醒你</span></div>
+      <button class="es-x" data-q="cancel" aria-label="关闭">${ms('close', 'o')}</button>
+    </div>
+    <div class="amt-big" style="justify-content:center;padding:6px 0 2px"><span style="font-size:26px;color:#6E6E73">¥</span><span id="bs-v" style="font-size:56px">${a}</span><span class="caret"></span></div>
+    <div class="keys">${['1','2','3','4','5','6','7','8','9','.','0','del'].map(k => `<button class="key${k === '.' || k === 'del' ? ' plain' : ''}" data-q="key" data-k="${k}" aria-label="${k === 'del' ? '删除' : k}">${k === 'del' ? ms('backspace', 'o') : k}</button>`).join('')}</div>
+    <button class="btn" data-q="save" id="bs-save" ${parseAmt(a) ? '' : 'disabled'}>${ms('check')}保存</button>
+    ${db.budget ? `<button class="es-btn danger" data-q="del" id="bs-del">${ms('delete', 'o', 'font-size:20px')}<span>删除预算</span></button>` : ''}
+  </div>`;
+  const close = () => bg.remove();
+  const v = bg.querySelector('#bs-v'), sv = bg.querySelector('#bs-save');
+  bg.addEventListener('click', ev => {
+    if (ev.target === bg) return close();
+    const b = ev.target.closest('[data-q]'); if (!b) return;
+    const q = b.dataset.q;
+    if (q === 'cancel') return close();
+    if (q === 'key') {
+      const k = b.dataset.k;
+      if (k === 'del') a = a.length > 1 ? a.slice(0, -1) : '0';
+      else if (k === '.') { if (!a.includes('.')) a += '.'; }
+      else if (a === '0') a = k;
+      else if (a.includes('.')) { if (a.split('.')[1].length < 2) a += k; }
+      else if (a.length < 7) a += k;
+      v.textContent = a; sv.disabled = !parseAmt(a);
+      return;
+    }
+    if (q === 'save') { const c = parseAmt(a); if (!c) return; db.budget = c; persist(); close(); render(true); return; }
+    if (q === 'del') {
+      if (!armed) { armed = true; b.classList.add('arm'); b.querySelector('span').textContent = '再点一次删除'; return; }
+      delete db.budget; persist(); close(); render(true);
+    }
+  });
+  document.body.appendChild(bg);
+}
+
+/* ---------- 预算（花费账本里的「目标」页） ---------- */
+function vBudget() {
+  const n = new Date(), b = db.budget;
+  const mS = +new Date(n.getFullYear(), n.getMonth(), 1), mE = +new Date(n.getFullYear(), n.getMonth() + 1, 1);
+  const dim = new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate(), left = dim - n.getDate() + 1;
+  const spent = monthSpent();
+  const lastM = db.entries.reduce((t, e) => (isSpend(e) && e.ts >= +new Date(n.getFullYear(), n.getMonth() - 1, 1) && e.ts < mS ? t + e.cents : t), 0);
+  // 本月花在哪
+  const byCat = {};
+  db.entries.forEach(e => { if (isSpend(e) && e.ts >= mS && e.ts < mE) { const o = byCat[e.cat] || (byCat[e.cat] = { n: 0, c: 0 }); o.n++; o.c += e.cents; } });
+  const rank = Object.keys(byCat).map(k => ({ cat: catOf(k), ...byCat[k] })).sort((x, y) => y.c - x.c);
+  const where = rank.length ? `<div class="sec"><div class="sec-h"><span class="sec-t">本月花在哪</span></div>
+    <div class="card st-list">${rank.map(r => `<div class="st-row">
+      <span class="ico" style="width:38px;height:38px;border-radius:11px;background:${r.cat.bg};color:${r.cat.c}">${ms(r.cat.icon, '', 'font-size:21px')}</span>
+      <div class="st-m"><div class="st-mt"><span>${r.cat.name}<small class="st-n">${r.n} 次</small></span><span class="num">¥${moneyS(r.c)}</span></div>
+        <div class="st-mb"><div class="st-track"><div style="width:${Math.max(3, r.c / rank[0].c * 100)}%;background:${r.cat.c}"></div></div></div></div>
+    </div>`).join('')}</div></div>` : '';
+  let main;
+  if (b) {
+    const pct = spent / b, over = spent > b, rem = b - spent;
+    const col = over ? '#FF3B30' : pct >= 0.8 ? '#FF9500' : '#12A06F', tr = over ? '#FFECEB' : pct >= 0.8 ? '#FFF4E5' : '#E7F6EF';
+    const R = 63, C = 2 * Math.PI * R, pf = Math.min(1, pct);
+    const per = Math.floor(rem / left / 100);
+    const tip = over ? `已经超出 <b class="num" style="color:#1D1D1F">¥${moneyS(-rem)}</b>，这个月剩下的日子尽量少花`
+      : `剩下 ${left} 天，每天还能花 <b class="num" style="color:#1D1D1F">¥${per.toLocaleString('en-US')}</b>`;
+    main = `<div class="card" style="padding:20px;display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="ico" style="width:46px;height:46px;border-radius:13px;background:#FFECEB;color:#FF3B30">${yenIco(24)}</span>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span class="row-t" style="font-size:17px;font-weight:700">${n.getMonth() + 1} 月预算</span>
+          <span style="display:flex;align-items:center;gap:4px;font-size:12px;color:#98989D">${ms('event', 'o', 'font-size:15px')}${n.getMonth() + 1} 月 ${dim} 日结束 · 还有 ${left} 天</span></div>
+        <button class="icon-btn" style="width:36px;height:36px;border:0;background:#F2F2F7;color:#6E6E73" data-a="budget" aria-label="修改预算">${ms('edit', 'o', 'font-size:20px')}</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:22px">
+        <div class="ring"><svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true"><circle cx="74" cy="74" r="${R}" fill="none" stroke="${tr}" stroke-width="12"/>${pf > 0 ? `<circle cx="74" cy="74" r="${R}" fill="none" stroke="${col}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(C * pf).toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 74 74)"/>` : ''}</svg>
+          <div class="ring-c"><span class="num" style="font-weight:800;font-size:36px;letter-spacing:-1.2px;line-height:1;color:${over ? col : 'inherit'}">${Math.floor(pct * 100)}<span style="font-size:18px;color:#6E6E73">%</span></span><span style="font-size:12px;color:#98989D;margin-top:4px">已用</span></div></div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:14px;min-width:0">
+          <div style="display:flex;flex-direction:column;gap:2px"><span class="mut2" style="font-size:12px">已花</span><span class="num" style="font-weight:800;font-size:24px;letter-spacing:-.6px">¥${moneyS(spent)}</span></div>
+          <div style="height:1px;background:#E5E5EA"></div>
+          <div style="display:flex;gap:16px">
+            <div style="display:flex;flex-direction:column;gap:2px"><span class="mut2" style="font-size:12px">预算</span><span class="num" style="font-weight:700;font-size:15px">¥${moneyS(b)}</span></div>
+            <div style="display:flex;flex-direction:column;gap:2px"><span class="mut2" style="font-size:12px">${over ? '超出' : '还剩'}</span><span class="num" style="font-weight:700;font-size:15px;color:${over ? col : 'inherit'}">¥${moneyS(Math.abs(rem))}</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="tip" style="background:${over ? '#FFF5F4' : pct >= 0.8 ? '#FFF9F0' : '#F0FAF5'}">${ms(over ? 'trending_up' : 'trending_down', '', 'color:' + col)}<span>${tip}</span></div>
+    </div>`;
+  } else {
+    const ref = lastM ? Math.ceil(lastM / 10000) * 10000 : 0;
+    const presets = [
+      ...(ref ? [['参考上月', ref, `上个月花了 ¥${moneyS(lastM)}`]] : []),
+      ['省着点', 150000, '每天约 ¥50'], ['日常', 300000, '每天约 ¥100'], ['宽松', 500000, '每天约 ¥167']];
+    main = `<div class="g-empty">
+      <svg viewBox="0 0 28 28" width="56" height="56" fill="currentColor" aria-hidden="true">${IC.budget}</svg>
+      <b>还没有预算</b>
+      <p>给每个月的花费定一条线，<br>快超过时会提醒你。</p>
+      <button class="g-cta" data-a="budget">${ms('add', '', 'font-size:20px')}设置预算</button>
+    </div>
+    <div class="sec"><div class="sec-h"><span class="sec-t">从这些开始</span></div>
+      <div class="card ilist">${presets.map(([t, c, sub]) => `<button class="irow" data-a="budget" data-c="${c}">
+        <span class="ico" style="width:36px;height:36px;border-radius:10px;background:#FFECEB;color:#FF3B30">${yenIco(19)}</span>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span class="row-t">${t} · ¥${moneyS(c)}</span><span class="row-s">${sub}</span></div>
+        ${ms('chevron_right', 'o', 'font-size:22px;color:#C7C7CC')}</button>`).join('')}</div></div>`;
+  }
+  return `<div class="page">
+    <div class="top"><span class="h-title">预算</span></div>
+    ${main}
+    ${where}
+  </div>${tabbar('goals')}`;
 }
 
 /* ---------- 统计 ---------- */
@@ -689,6 +903,7 @@ let ST = null;
 function vStats() {
   const p = ui.stats.p, off = ui.stats.off || 0, P = periodInfo(p, off), now = Date.now();
   const B = P.buckets;
+  if (SP()) P.title = P.title.replace('节省', '花费');
   let sel = ui.stats.sel;
   if (sel != null && (!B[sel] || B[sel].fut)) sel = ui.stats.sel = null;
 
@@ -710,7 +925,7 @@ function vStats() {
     label = bucketName(p, B[sel]);
     value = vals[sel];
     const n = inRange(B[sel].a, B[sel].b).length;
-    sub = n ? `忍住 ${n} 次` : '这段时间没有记录';
+    sub = n ? `${SP() ? '花了' : '忍住'} ${n} 次` : '这段时间没有记录';
   } else {
     const prev = P.cur ? sumRange(+P.prevS, +P.prevS + (now - P.s)) : sumRange(+P.prevS, +P.s);
     const diff = sum - prev;
@@ -784,17 +999,18 @@ function vStats() {
 }
 function insight() {
   let title, text;
-  if (db.entries.length < 5) {
+  const svs = mine();
+  if (svs.length < 5) {
     title = '再记几次';
-    text = `再记 <b class="num">${5 - db.entries.length}</b> 次，这里会告诉你最容易在什么时候忍不住。`;
+    text = `再记 <b class="num">${5 - svs.length}</b> 次，这里会告诉你最容易在什么时候忍不住。`;
   } else {
     const m = {};
-    db.entries.forEach(e => { const k = new Date(e.ts).getDay() + '|' + e.cat; const b = m[k] || (m[k] = { n: 0, c: 0 }); b.n++; b.c += e.cents; });
+    svs.forEach(e => { const k = new Date(e.ts).getDay() + '|' + e.cat; const b = m[k] || (m[k] = { n: 0, c: 0 }); b.n++; b.c += e.cents; });
     const [k, b] = Object.entries(m).sort((x, y) => y[1].n - x[1].n || y[1].c - x[1].c)[0];
     const [wd, cat] = k.split('|');
     const c = catOf(cat);
     title = `周${WD[wd]}最容易${c.verb}`;
-    text = `已经出现 ${b.n} 次。提前准备一下，每次能节省约 <b class="num">¥${moneyS(Math.round(b.c / b.n))}</b>。`;
+    text = SP() ? `已经花了 ${b.n} 次，平均每次 <b class="num">¥${moneyS(Math.round(b.c / b.n))}</b>。` : `已经出现 ${b.n} 次。提前准备一下，每次能节省约 <b class="num">¥${moneyS(Math.round(b.c / b.n))}</b>。`;
   }
   return `<div class="card st-hl">
     <div class="st-hl-h">${ms('lightbulb', '', 'font-size:18px')}小发现</div>
@@ -804,6 +1020,7 @@ function insight() {
 
 /* ---------- 目标 ---------- */
 function vGoals() {
+  if (SP()) return vBudget();
   const gs = goalState();
   const cur = gs.find(o => !o.g.done);
   const others = gs.filter(o => o !== cur && !o.g.done);
@@ -1000,7 +1217,7 @@ function updPreview() { const el = document.getElementById('gprev'); if (el) el.
 
 /* ---------- 我的 / 记录 ---------- */
 function vMe() {
-  const gs = goalState();
+  const gs = goalState(), sp = SP();
   const first = db.entries.length ? new Date(Math.min(...db.entries.map(e => e.ts))) : null;
   const days = first ? Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(first).setHours(0, 0, 0, 0)) / 864e5) + 1 : 0;
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -1010,14 +1227,17 @@ function vMe() {
     <div class="top"><span class="h-title">我的</span></div>
     <div class="card me-card">
       <div class="me-head">
-        <span class="me-cap">已经坚持</span>
+        <span class="me-cap">${sp ? '累计使用' : '已经坚持'}</span>
         <b class="num">${days}<small>天</small></b>
         <span class="me-sub">${first ? `从 ${first.getFullYear()} 年 ${first.getMonth() + 1} 月 ${first.getDate()} 日开始` : '记下第一笔，从今天开始'}</span>
       </div>
       <div class="me-stats">
-        <div><span>累计节省</span><b class="num" style="color:var(--green-d)">¥${moneyS(total())}</b></div>
-        <div><span>忍住次数</span><b class="num">${db.entries.length}<small>次</small></b></div>
-        <div><span>达成目标</span><b class="num">${gs.filter(o => o.g.done).length}<small>个</small></b></div>
+        ${sp ? `<div><span>累计花费</span><b class="num" style="color:var(--green-d)">¥${moneyS(mine().reduce((t, e) => t + e.cents, 0))}</b></div>
+        <div><span>花费次数</span><b class="num">${mine().length}<small>次</small></b></div>
+        <div><span>本月花费</span><b class="num">¥${moneyS(monthSpent())}</b></div>`
+        : `<div><span>累计节省</span><b class="num" style="color:var(--green-d)">¥${moneyS(total())}</b></div>
+        <div><span>忍住次数</span><b class="num">${saves().length}<small>次</small></b></div>
+        <div><span>达成目标</span><b class="num">${gs.filter(o => o.g.done).length}<small>个</small></b></div>`}
       </div>
     </div>
     ${standalone ? '' : `<div class="sec"><div class="card ilist"><div class="irow" style="align-items:flex-start;cursor:default">
@@ -1036,13 +1256,13 @@ function vMe() {
   </div>${tabbar('me')}`;
 }
 function vHistory() {
-  const es = db.entries.slice().sort((a, b) => b.ts - a.ts);
+  const es = mine().sort((a, b) => b.ts - a.ts), sg = SP() ? '−' : '+';
   const groups = [];
-  es.forEach(e => { const k = dkey(new Date(e.ts)); let g = groups[groups.length - 1]; if (!g || g.k !== k) groups.push(g = { k, d: new Date(e.ts), items: [], sum: 0 }); g.items.push(e); g.sum += e.cents; });
+  es.forEach(e => { const k = dkey(new Date(e.ts)); let g = groups[groups.length - 1]; if (!g || g.k !== k) groups.push(g = { k, d: new Date(e.ts), items: [], sum: 0 }); g.items.push(e); if (isSpend(e)) g.out = (g.out || 0) + e.cents; else g.sum += e.cents; });
   const today = dkey(new Date()), yest = dkey(addDays(new Date(), -1));
   return `<div class="page">
-    <div class="top"><button class="icon-btn" data-a="back" aria-label="返回">${ms('arrow_back', 'o')}</button><span class="bar-title">全部记录</span><span class="spacer"></span></div>
-    ${groups.length ? groups.map(g => `<div class="sec" style="gap:6px"><div class="day-h"><span>${g.k === today ? '今天' : g.k === yest ? '昨天' : md(g.d) + ' 周' + WD[g.d.getDay()]}</span><span class="num" style="font-weight:700">+¥${moneyS(g.sum)}</span></div>
+    <div class="top"><button class="icon-btn" data-a="back" aria-label="返回">${ms('arrow_back', 'o')}</button><span class="bar-title">${SP() ? '全部花费' : '全部记录'}</span><span class="spacer"></span></div>
+    ${groups.length ? groups.map(g => `<div class="sec" style="gap:6px"><div class="day-h"><span>${g.k === today ? '今天' : g.k === yest ? '昨天' : md(g.d) + ' 周' + WD[g.d.getDay()]}</span><span class="num" style="font-weight:700">${sg}¥${moneyS(g.sum + (g.out || 0))}</span></div>
       <div class="card list grp">${g.items.map(rowEntry).join('')}</div></div>`).join('') : '<div class="card empty">还没有记录</div>'}
     <div style="text-align:center;font-size:12px;color:#98989D">点一条记录可以修改或删除</div>
   </div>${tabbar('')}`;
@@ -1069,7 +1289,7 @@ function doImport(file) {
       const ok = d.entries.every(e => e && typeof e.cents === 'number' && typeof e.ts === 'number');
       if (!ok) throw 0;
       sheet(`导入 ${d.entries.length} 条记录、${d.goals.length} 个目标`, [['替换当前数据', () => {
-        db = { v: 1, entries: d.entries, goals: d.goals }; persist(); render(); toast('导入完成');
+        db = { v: 1, entries: d.entries, goals: d.goals }; if (+d.budget > 0) db.budget = Math.round(+d.budget); persist(); render(); toast('导入完成');
       }, 'danger']], '现在的记录和目标会被替换掉。');
     } catch (e) { toast('文件格式不对'); }
   };
@@ -1168,7 +1388,7 @@ const AFTER = {
   },
   add() {
     const n = document.getElementById('note');
-    n.addEventListener('input', () => { ui.add.note = n.value; document.getElementById('chips').innerHTML = chipsHtml(); });
+    n.addEventListener('input', () => { ui.add.note = n.value; const ch = document.getElementById('chips'); if (ch) ch.innerHTML = chipsHtml(); });
   },
   'goal-new'() {
     const nm = document.getElementById('g-name'), am = document.getElementById('g-amt'), dt = document.getElementById('g-date');
@@ -1182,7 +1402,7 @@ const AFTER = {
   }
 };
 function editEntry(e, ret) {
-  ui.add = { a: amtStr(e.cents), cat: Math.max(0, CATS.findIndex(c => c.id === e.cat)), note: e.note || '', editId: e.id, ret };
+  ui.add = { a: amtStr(e.cents), cat: Math.max(0, CATS.findIndex(c => c.id === e.cat)), note: e.note || '', editId: e.id, ret, t: isSpend(e) ? 'spend' : 'save' };
   if (route() === 'add') { render(); const p = app.querySelector('.page'); if (p) p.classList.add('enter-modal'); }
   else go('add');
 }
@@ -1194,18 +1414,29 @@ const ACT = {
   cat(d) { ui.add.cat = +d.i; document.getElementById('cats').innerHTML = catsHtml(); },
   chip(d) { ui.add.note = ui.add.note === d.t ? '' : d.t; document.getElementById('note').value = ui.add.note; document.getElementById('chips').innerHTML = chipsHtml(); },
   key(d) { pressKey(d.k); },
+  budget(d) { budgetSheet(d && d.c ? +d.c : 0); },
+  mode() { MODE = SP() ? 'save' : 'spend'; localStorage.setItem('renzhu.mode', MODE); ui.homeShown = null; render(true); },
   save() {
     const cents = parseAmt(ui.add.a);
     if (!cents) { const a = document.getElementById('amt'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); return; }
     const note = (document.getElementById('note') || {}).value || '';
+    const spend = addSp();
     if (ui.add.editId) {
       const e = db.entries.find(x => x.id === ui.add.editId);
       const ret = ui.add.ret || 'home', catId = CATS[ui.add.cat].id;
       ui.add = { a: '0', cat: 0, note: '' };
       if (!e) { location.replace('#/' + ret); return; }
-      e.cents = cents; e.cat = catId; e.note = note.trim().slice(0, 40); persist(); goalState();
+      e.cents = cents; e.cat = catId; e.note = note.trim().slice(0, 40);
+      if (spend) e.type = 'spend'; else delete e.type;
+      persist(); goalState();
+      if (spend) { location.replace('#/' + ret); return; }
       lastSaved = { id: e.id, edit: true, ret };
       showSaved(e, null, null, true);
+      return;
+    }
+    if (spend) {   // 花费：红色存钱罐动画
+      spendAdd(cents, CATS[ui.add.cat].id, note);
+      ui.add = { a: '0', cat: ui.add.cat, note: '' };
       return;
     }
     addEntry(cents, CATS[ui.add.cat].id, note);

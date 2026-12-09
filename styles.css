@@ -131,7 +131,7 @@ a{color:inherit;text-decoration:none}
 .grp .row{position:relative;padding:12px 0}
 .goal-mini{transition:background .25s}
 .g-ring{position:relative;width:50px;height:50px;flex:none;display:grid;place-items:center}
-.g-ring svg{position:absolute;inset:0}
+.g-ring > svg:first-child{position:absolute;inset:0}
 .empty-st{display:flex;flex-direction:column;align-items:center;gap:4px;padding:28px 20px 26px;text-align:center}
 .empty-st .ms{color:var(--green);margin-bottom:6px}
 .empty-st b{font-size:16px;font-weight:600}
@@ -142,6 +142,7 @@ a{color:inherit;text-decoration:none}
 .row-t{font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row-s{font-size:13px;color:var(--mut2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .amt-g{font-family:var(--num);font-weight:700;font-size:16px;color:var(--green-d)}
+.amt-s{font-family:var(--num);font-weight:600;font-size:16px;color:var(--mut)}
 .empty{padding:26px 16px;text-align:center;color:var(--mut2);font-size:14px;line-height:1.6}
 
 /* tab bar */
@@ -366,6 +367,9 @@ a{color:inherit;text-decoration:none}
 .st-mb{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut2);white-space:nowrap}
 .st-track{flex:1;height:4px}
 .st-track div{height:100%;border-radius:999px}
+.st-rate{height:6px;border-radius:999px;background:#E5E5EA;overflow:hidden}
+.st-pct{min-width:78px;text-align:right;color:var(--mut)}
+.st-pct b{color:var(--ink);font-weight:700}
 .st-hl{padding:16px 18px;display:flex;flex-direction:column;gap:6px}
 .st-hl-h{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:#C98A00}
 .st-hl-t{font-size:17px;font-weight:700}
@@ -391,3 +395,11 @@ a{color:inherit;text-decoration:none}
 .st-tip b{font-size:15px;font-weight:700}
 .st-tip span{font-size:11px;opacity:.75}
 @media (prefers-reduced-motion:reduce){.st-cols.grow .st-bar{animation:none}}
+
+/* 花费账本：布局不变，强调色换成红色 */
+body.m-spend{--green:#FF3B30;--green-d:#E0281E;--green-bg:#FFECEB}
+.m-spend .hero-l .ms,.m-spend .hero-b b{color:#FF453A}
+.m-spend .amt-s{color:var(--green-d);font-weight:700}
+.mode-btn{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;color:#30D158;background:#1D1D1F;transition:transform .15s}
+.mode-btn:active{transform:scale(.92)}
+.m-spend .mode-btn{color:#FF453A}
